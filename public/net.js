@@ -1,0 +1,174 @@
+// 小水滴樂園：多人連線（WebSocket）
+(function () {
+  const logEl = document.getElementById('chatLog');
+  const onlineEl = document.getElementById('online');
+
+  const Net = {
+    online: false,
+    ws: null,
+    me: null,
+    lastSent: { x: 0, y: 0, moving: false, at: 0 },
+    retry: 0,
+
+    connect(me) {
+      this.me = me;
+      const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+      let ws;
+      try { ws = new WebSocket(`${proto}://${location.host}/ws`); } catch { return this.offline(); }
+      this.ws = ws;
+      ws.onopen = () => {
+        this.retry = 0;
+        ws.send(JSON.stringify({ t: 'join', name: me.name, x: me.x, y: me.y }));
+      };
+      ws.onmessage = (e) => { try { this.handle(JSON.parse(e.data)); } catch { /* 忽略壞訊息 */ } };
+      ws.onclose = () => {
+        const was = this.online;
+        this.online = false;
+        for (const id of [...Game.players.keys()]) if (id !== 'me') Game.players.delete(id);
+        updateCount();
+        if (this.retry === 0 && !was) return this.offline();
+        // 斷線自動重連
+        const wait = Math.min(15000, 1000 * 2 ** this.retry++);
+        system(`連線中斷，${Math.round(wait / 1000)} 秒後重新連線…`);
+        setTimeout(() => this.connect(me), wait);
+      };
+    },
+
+    offline() {
+      system('目前是單人模式（沒有連上伺服器）。');
+      updateCount();
+    },
+
+    handle(m) {
+      const P = Game.players;
+      switch (m.t) {
+        case 'welcome':
+          this.online = true;
+          this.me.serverId = m.id;
+          for (const p of m.players) addRemote(p);
+          logEl.innerHTML = '';
+          for (const h of m.history) line(h.name, h.text);
+          system('已連上樂園，大家都在這裡 💧');
+          updateCount();
+          break;
+        case 'join':
+          addRemote(m.player);
+          system(`${m.player.name} 來了`);
+          updateCount();
+          break;
+        case 'leave': {
+          const p = P.get(m.id);
+          if (p) { P.delete(m.id); updateCount(); }
+          break;
+        }
+        case 'move': {
+          const p = P.get(m.id);
+          if (p) { p.rx = m.x; p.ry = m.y; p.facing = m.facing; p.remoteMoving = m.moving; }
+          break;
+        }
+        case 'chat': {
+          const p = m.id === this.me.serverId ? this.me : P.get(m.id);
+          if (p) Game.say(p, m.text);
+          line(m.name, m.text, m.id === this.me.serverId);
+          break;
+        }
+        case 'visit':
+          visit(m.quotes);
+          break;
+        case 'notice':
+          system(m.text);
+          break;
+      }
+    },
+
+    chat(text) {
+      if (!this.online) return false;
+      this.ws.send(JSON.stringify({ t: 'chat', text }));
+      return true;
+    },
+
+    // 每 100ms 最多送一次位置
+    tick(now) {
+      if (!this.online) return;
+      const me = this.me, s = this.lastSent;
+      const changed = Math.abs(me.x - s.x) > 1 || Math.abs(me.y - s.y) > 1 || me.moving !== s.moving;
+      if (!changed || now - s.at < 100) return;
+      this.ws.send(JSON.stringify({ t: 'move', x: Math.round(me.x), y: Math.round(me.y), facing: me.facing, moving: me.moving }));
+      Object.assign(s, { x: me.x, y: me.y, moving: me.moving, at: now });
+    },
+  };
+
+  // ===== 伯洋小水滴（粉絲致敬，只說他公開說過的話） =====
+  const VISITOR_ID = 'boyang';
+  const VISITOR_LOOK = { hue: 200, sat: 75, light: 58, accessory: 'glasses', accHue: 0, eyes: 'dot', blush: true, size: 1.12 };
+  function visit(quoteIdx) {
+    if (Game.players.has(VISITOR_ID) || !window.QUOTES) return;
+    const C = World.CAMPFIRE;
+    const v = Game.makePlayer(VISITOR_ID, '伯洋小水滴（粉絲致敬）', C.x - 260, C.y + 40);
+    v.look = VISITOR_LOOK;
+    v.visitor = true;
+    Game.players.set(VISITOR_ID, v);
+    system('伯洋小水滴來營火邊坐坐了 🔥');
+    const spots = [[C.x - 120, C.y + 60], [C.x + 110, C.y - 70], [C.x - 60, C.y - 90], [C.x + 140, C.y + 40]];
+    const lines = quoteIdx.map((i) => QUOTES.lines[i]).filter(Boolean);
+    lines.forEach((text, k) => {
+      setTimeout(() => {
+        if (!Game.players.has(VISITOR_ID)) return;
+        [v.tx, v.ty] = spots[k % spots.length];
+        setTimeout(() => {
+          Game.say(v, text);
+          quoteLine(text);
+        }, 2500);
+      }, 1500 + k * 11000);
+    });
+    const end = 1500 + lines.length * 11000 + 4000;
+    setTimeout(() => { v.tx = C.x + 420; v.ty = C.y + 120; }, end);
+    setTimeout(() => { Game.players.delete(VISITOR_ID); }, end + 4000);
+  }
+  function quoteLine(text) {
+    const div = document.createElement('div');
+    div.className = 'quote';
+    const b = document.createElement('b');
+    b.textContent = '伯洋小水滴';
+    const a = document.createElement('a');
+    a.href = QUOTES.url; a.target = '_blank'; a.rel = 'noopener';
+    a.textContent = `（引自${QUOTES.source}）`;
+    div.append(b, document.createTextNode('：「' + text + '」'), a);
+    push(div);
+  }
+
+  function addRemote(p) {
+    const r = Game.makePlayer(p.id, p.name, p.x, p.y);
+    r.rx = p.x; r.ry = p.y; r.facing = p.facing; r.remote = true;
+    Game.players.set(p.id, r);
+  }
+
+  function updateCount() {
+    let n = 0;
+    for (const p of Game.players.values()) if (!p.visitor) n++;
+    if (!Net.online) n = 1;
+    onlineEl.textContent = Net.online ? `🌊 ${n} 滴小水滴在線` : '🌊 單人模式';
+  }
+
+  function line(name, text, mine) {
+    const div = document.createElement('div');
+    div.className = mine ? 'mine' : '';
+    const b = document.createElement('b');
+    b.textContent = name;
+    div.append(b, document.createTextNode('：' + text));
+    push(div);
+  }
+  function system(text) {
+    const div = document.createElement('div');
+    div.className = 'sys';
+    div.textContent = text;
+    push(div);
+  }
+  function push(div) {
+    logEl.append(div);
+    while (logEl.children.length > 60) logEl.firstChild.remove();
+    logEl.scrollTop = logEl.scrollHeight;
+  }
+
+  window.Net = Net;
+})();
