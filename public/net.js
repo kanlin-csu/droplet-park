@@ -47,7 +47,7 @@
           this.me.serverId = m.id;
           for (const p of m.players) addRemote(p);
           logEl.innerHTML = '';
-          for (const h of m.history) line(h.name, h.text);
+          for (const h of m.history) line(h.name, h.text, false, true);
           system('已連上樂園，大家都在這裡 💧');
           updateCount();
           break;
@@ -72,6 +72,9 @@
           line(m.name, m.text, m.id === this.me.serverId);
           break;
         }
+        case 'emote':
+          if (window.Interact) Interact.onEmote(m, m.id === this.me.serverId);
+          break;
         case 'visit':
           visit(m.quotes);
           break;
@@ -79,6 +82,12 @@
           system(m.text);
           break;
       }
+    },
+
+    emote(kind, target, targetName) {
+      if (!this.online) return false;
+      this.ws.send(JSON.stringify({ t: 'emote', kind, target, targetName }));
+      return true;
     },
 
     chat(text) {
@@ -110,14 +119,14 @@
     Game.players.set(VISITOR_ID, v);
     system('伯洋小水滴來營火邊坐坐了 🔥');
     const spots = [[C.x - 120, C.y + 60], [C.x + 110, C.y - 70], [C.x - 60, C.y - 90], [C.x + 140, C.y + 40]];
-    const lines = quoteIdx.map((i) => QUOTES.lines[i]).filter(Boolean);
-    lines.forEach((text, k) => {
+    const lines = quoteIdx.map((i) => QUOTES.items[i]).filter(Boolean);
+    lines.forEach((q, k) => {
       setTimeout(() => {
         if (!Game.players.has(VISITOR_ID)) return;
         [v.tx, v.ty] = spots[k % spots.length];
         setTimeout(() => {
-          Game.say(v, text);
-          quoteLine(text);
+          Game.say(v, q.text);
+          quoteLine(q);
         }, 2500);
       }, 1500 + k * 11000);
     });
@@ -125,14 +134,15 @@
     setTimeout(() => { v.tx = C.x + 420; v.ty = C.y + 120; }, end);
     setTimeout(() => { Game.players.delete(VISITOR_ID); }, end + 4000);
   }
-  function quoteLine(text) {
+  function quoteLine(q) {
+    const text = q.text;
     const div = document.createElement('div');
     div.className = 'quote';
     const b = document.createElement('b');
     b.textContent = '伯洋小水滴';
     const a = document.createElement('a');
-    a.href = QUOTES.url; a.target = '_blank'; a.rel = 'noopener';
-    a.textContent = `（引自${QUOTES.source}）`;
+    a.href = q.url; a.target = '_blank'; a.rel = 'noopener';
+    a.textContent = `（出處：${q.source}）`;
     div.append(b, document.createTextNode('：「' + text + '」'), a);
     push(div);
   }
@@ -145,17 +155,41 @@
 
   function updateCount() {
     let n = 0;
-    for (const p of Game.players.values()) if (!p.visitor) n++;
+    for (const p of Game.players.values()) if (!p.visitor && !p.npc) n++;
     if (!Net.online) n = 1;
     onlineEl.textContent = Net.online ? `🌊 ${n} 滴小水滴在線` : '🌊 單人模式';
   }
 
-  function line(name, text, mine) {
+  function line(name, text, mine, quiet) {
     const div = document.createElement('div');
     div.className = mine ? 'mine' : '';
     const b = document.createElement('b');
     b.textContent = name;
-    div.append(b, document.createTextNode('：' + text));
+    b.className = 'who';
+    b.dataset.name = name;
+    div.append(b, document.createTextNode('：'));
+    // @提及：用「目前認得的名字」來比對，名字裡有空白或標點也沒問題
+    const meName = Net.me && Net.me.name;
+    const known = new Set([meName]);
+    for (const p of Game.players.values()) known.add(p.name);
+    const names = [...known].filter(Boolean).sort((x, y) => y.length - x.length);
+    let rest = text;
+    while (rest) {
+      const at = rest.indexOf('@');
+      if (at < 0) { div.append(document.createTextNode(rest)); break; }
+      div.append(document.createTextNode(rest.slice(0, at)));
+      const who = names.find((n) => rest.startsWith('@' + n, at));
+      if (!who) { div.append(document.createTextNode('@')); rest = rest.slice(at + 1); continue; }
+      const span = document.createElement('span');
+      span.className = 'mention';
+      span.textContent = '@' + who;
+      div.append(span);
+      if (who === meName && !mine && !quiet) {
+        div.classList.add('to-me');
+        if (window.Interact) Interact.mentioned(name);
+      }
+      rest = rest.slice(at + 1 + who.length);
+    }
     push(div);
   }
   function system(text) {
@@ -170,5 +204,7 @@
     logEl.scrollTop = logEl.scrollHeight;
   }
 
+  Net.system = system;
+  Net.push = push;
   window.Net = Net;
 })();

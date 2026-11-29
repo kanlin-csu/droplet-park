@@ -144,6 +144,7 @@
   }
 
   function step(p, dt) {
+    if (p.npc) return; // 散步小水滴的位置由 interact.js 算
     if (p.remote) {
       // 其他人：平滑追上伺服器傳來的位置
       const dx = p.rx - p.x, dy = p.ry - p.y, d = Math.hypot(dx, dy);
@@ -254,6 +255,7 @@
     lastFrame = now;
     const t = now / 1000;
 
+    for (const fn of beforeFrame) fn(t, now);
     for (const p of players.values()) step(p, dt);
     if (me && window.Net) Net.tick(now);
     updateCam();
@@ -311,10 +313,11 @@
   // 讓其他模組（寶箱、動作特效）加東西進畫面
   const extraDrawables = [];
   const overlays = [];
+  const beforeFrame = [];
 
   lastFrame = performance.now();
   requestAnimationFrame(loop);
 
   // 給之後的多人版使用
-  window.Game = { players, makePlayer, say, extraDrawables, overlays, get me() { return me; }, cam };
+  window.Game = { players, makePlayer, say, extraDrawables, overlays, beforeFrame, bctx, get me() { return me; }, cam };
 })();

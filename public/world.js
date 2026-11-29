@@ -452,7 +452,7 @@
   }
 
   window.World = {
-    S, W, H, AW, AH, SPAWN, CAMPFIRE, props, chests, placeChests, walkable, drawWater, drawProp, drawChest, propHeight, A,
+    S, W, H, AW, AH, SPAWN, CAMPFIRE, riverX, props, chests, placeChests, walkable, drawWater, drawProp, drawChest, propHeight, A,
     get background() { if (!bg) buildBackground(); return bg; },
   };
 })();
