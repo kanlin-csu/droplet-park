@@ -164,7 +164,7 @@
 
     if (p.bubble && t < p.bubbleUntil) {
       ctx.font = '15px "Noto Sans TC", "PingFang TC", sans-serif';
-      const lines = wrap(p.bubble, 180);
+      const lines = wrap(p.bubble, 220);
       const lh = 20, bw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 22;
       const bh = lines.length * lh + 14;
       const by = y - 18 - bh;
@@ -186,7 +186,7 @@
       else line += ch;
     }
     if (line) out.push(line);
-    return out.slice(0, 4);
+    return out; // 最多 80 字，220px 寬約 6 行，全部顯示
   }
 
   function roundRect(x, y, w, h, r) {
