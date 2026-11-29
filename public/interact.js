@@ -40,6 +40,57 @@
       route: pingpong([[2050, 1920], [2050, 1420], [2950, 1420]]),
       lines: ['慢慢來，沒關係的 🌱', '想哭就哭一下，也沒關係', '一起慢慢走就好'],
     },
+    // ---- 各地標的散步小水滴 ----
+    {
+      id: 'npc:abei', name: '阿北', look: { hue: 30, sat: 30, light: 58, accessory: 'beanie', accHue: 210, eyes: 'happy', blush: false },
+      route: pingpong([[540, 1115], [760, 1115]]), speed: 25,
+      lines: ['少年仔，吃飽沒？', '紅樓這裡我走了幾十年，什麼風雨都看過', '日子會過去的，慢慢來'],
+    },
+    {
+      id: 'npc:photo', name: '阿拍', look: { hue: 270, sat: 55, light: 62, accessory: 'headphones', accHue: 280, eyes: 'sparkle', blush: true },
+      route: pingpong([[2330, 1060], [2580, 1060]]), speed: 30,
+      lines: ['要不要跟 101 拍張照？📸', '今天的你，也值得被好好記住', '笑一個～不笑也沒關係'],
+    },
+    {
+      id: 'npc:hiker', name: '山山', look: { hue: 95, sat: 55, light: 52, accessory: 'leaf', accHue: 90, eyes: 'dot', blush: true },
+      route: pingpong([[2620, 995], [2950, 995]]), speed: 30,
+      lines: ['爬山很累，但山頂的風很值得 ⛰️', '一步一步來就好', '累了就停下來喝口水'],
+    },
+    {
+      id: 'npc:fisher', name: '釣叔', look: { hue: 200, sat: 25, light: 55, accessory: 'beanie', accHue: 30, eyes: 'sleepy', blush: false },
+      route: pingpong([[120, 720], [300, 720]]), speed: 15,
+      lines: ['釣魚靠的是耐心，人生也是 🎣', '河水一直流，總會流到海裡', '坐下來陪我看看河吧'],
+    },
+    {
+      id: 'npc:grand', name: '圓圓', look: { hue: 0, sat: 75, light: 62, accessory: 'bow', accHue: 45, eyes: 'happy', blush: true },
+      route: pingpong([[990, 385], [1310, 385]]), speed: 30,
+      lines: ['圓山的夜景很漂亮喔 ✨', '今天也謝謝你來', '給自己一點溫柔吧'],
+    },
+    {
+      id: 'npc:cat', name: '喵空', look: { hue: 35, sat: 70, light: 68, accessory: 'bow', accHue: 330, eyes: 'happy', blush: true },
+      route: pingpong([[2300, 1975], [2820, 1975]]), speed: 35,
+      lines: ['喵～搭纜車上山喝杯茶吧 🍵', '喵，抱抱就不難過了', '呼嚕呼嚕……'],
+    },
+    {
+      id: 'npc:run', name: '小跑', look: { hue: 180, sat: 70, light: 55, accessory: 'star', accHue: 55, eyes: 'sparkle', blush: false },
+      route: [[1000, 1420], [2050, 1420], [2050, 620], [1000, 620]], speed: 110,
+      lines: ['跑起來心情會好一點！🏃', '一起加油，不要停下來喔', '呼、呼，你也要記得運動'],
+    },
+    {
+      id: 'npc:camp1', name: '柴柴', look: { hue: 20, sat: 65, light: 50, accessory: 'scarf', accHue: 140, eyes: 'dot', blush: true },
+      route: pingpong([[1470, 1110], [1520, 960], [1680, 960], [1730, 1110]]), speed: 20,
+      lines: ['營火劈哩啪啦，好安心 🔥', '要不要一起烤地瓜？', '在這裡，不用假裝很好'],
+    },
+    {
+      id: 'npc:camp2', name: '星星', look: { hue: 230, sat: 60, light: 66, accessory: 'star', accHue: 50, eyes: 'sparkle', blush: true },
+      route: pingpong([[1730, 1000], [1600, 1135], [1470, 1000]]), speed: 18,
+      lines: ['晚上抬頭看，星星一直都在 ⭐', '你不是一個人喔', '我們明天也在這裡'],
+    },
+    {
+      id: 'npc:bike', name: '鈴鈴', look: { hue: 150, sat: 65, light: 58, accessory: 'flower', accHue: 0, eyes: 'happy', blush: true },
+      route: pingpong(RIVER.map(([x, y]) => [x + 25, y]).reverse()), speed: 80,
+      lines: ['叮鈴鈴～河濱騎車最舒服 🚲', '風會把難過吹走一點點', '晚點見！'],
+    },
   ];
   const NPC_SPEED = 45; // 世界單位 / 秒
   for (const [k, n] of NPCS.entries()) {
@@ -54,7 +105,8 @@
     n.offset = k * 997;
   }
   function npcPos(n, T) {
-    let s = ((T * NPC_SPEED + n.offset * NPC_SPEED) % n.len + n.len) % n.len;
+    const sp = n.speed || NPC_SPEED;
+    let s = ((T * sp + n.offset * sp) % n.len + n.len) % n.len;
     for (const g of n.segs) {
       if (s <= g.s + g.l) {
         const k = g.l ? (s - g.s) / g.l : 0;
@@ -270,7 +322,10 @@
   const sug = $('mentionList');
   function names() {
     const out = [];
-    for (const p of Game.players.values()) if (p !== Game.me && !p.visitor) out.push(p.name);
+    // 真人玩家排前面，散步小水滴排後面（建議清單最多只顯示 6 個）
+    const ps = [...Game.players.values()].filter((p) => p !== Game.me && !p.visitor);
+    ps.sort((a, b) => (a.npc ? 1 : 0) - (b.npc ? 1 : 0));
+    for (const p of ps) out.push(p.name);
     return [...new Set(out)];
   }
   function refreshSuggest() {

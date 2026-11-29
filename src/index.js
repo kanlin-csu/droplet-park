@@ -16,7 +16,7 @@ const BAD_WORDS = ['幹你娘', '操你媽', '去死', '三小', '智障', '腦�
 const clean = (s) => BAD_WORDS.reduce((t, w) => t.split(w).join('＊'.repeat([...w].length)), s);
 const cut = (s, n) => [...String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim()].slice(0, n).join('');
 // 保留名字：避免有人冒充沈伯洋本人、伯洋小水滴或樂園裡的散步小水滴
-const RESERVED = ['沈伯洋', '伯洋', 'puma', '粉絲致敬', '官方', '管理員', '暖暖', '阿浪', '小晴', '泡泡', '小樹'];
+const RESERVED = ['沈伯洋', '伯洋', 'puma', '粉絲致敬', '官方', '管理員', '暖暖', '阿浪', '小晴', '泡泡', '小樹', '阿北', '阿拍', '山山', '釣叔', '圓圓', '喵空', '小跑', '柴柴', '星星', '鈴鈴'];
 const isReserved = (name) => RESERVED.some((w) => name.toLowerCase().includes(w));
 const MAX_PER_IP = 5;
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo);
