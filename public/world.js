@@ -646,7 +646,7 @@
     return spr ? spr.height * S : 300;
   }
 
-  window.World = {
+  window.World = { inWater,
     S, W, H, AW, AH, SPAWN, CAMPFIRE, PLACES, CROSS, RIVERSIDE, AREAS, HILLS, RIVERS, ROADS, G,
     props, chests, placeChests, walkable, drawWater, drawProp, drawChest, propHeight, A,
     get background() {

@@ -385,6 +385,7 @@
     }
     const nowMs = performance.now();
     for (const p of players.values()) drawLabel(p, nowMs);
+    for (const fn of textOverlays) fn(ctx, nowMs, visible);
 
     requestAnimationFrame(loop);
   }
@@ -392,10 +393,11 @@
   const extraDrawables = [];
   const overlays = [];
   const beforeFrame = [];
+  const textOverlays = []; // 文字層：ctx 已經平移到世界座標
 
   lastFrame = performance.now();
   requestAnimationFrame(loop);
 
   // 給之後的多人版使用
-  window.Game = { players, makePlayer, say, extraDrawables, overlays, beforeFrame, bctx, get me() { return me; }, cam };
+  window.Game = { players, makePlayer, say, extraDrawables, overlays, beforeFrame, textOverlays, FONT, bctx, get me() { return me; }, cam };
 })();

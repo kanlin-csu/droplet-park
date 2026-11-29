@@ -53,6 +53,7 @@
           for (const p of m.players) addRemote(p);
           logEl.innerHTML = '';
           for (const h of m.history) if (!(window.Interact && Interact.isMuted(h.id))) line(h.name, h.text, false, true, h.id);
+          if (window.Wishes) Wishes.welcome(m);
           system('已連上樂園，大家都在這裡 💧');
           updateCount();
           break;
@@ -94,6 +95,9 @@
           if (m.id !== this.me.serverId) system(`🌊 ${m.name} 完成了任務冊，成為「洋流守護者」！`);
           break;
         }
+        case 'lantern': case 'flow': case 'flowMile': case 'bottle': case 'bottleSent':
+          if (window.Wishes) Wishes.handle(m);
+          break;
         case 'notice':
           system(m.text);
           break;
@@ -109,6 +113,22 @@
     ask(text, history, rid) {
       if (!this.online) return false;
       this.ws.send(JSON.stringify({ t: 'ask', text, history, rid }));
+      return true;
+    },
+
+    lantern(text) {
+      if (!this.online) return false;
+      this.ws.send(JSON.stringify({ t: 'lantern', text }));
+      return true;
+    },
+    bottle(text) {
+      if (!this.online) return false;
+      this.ws.send(JSON.stringify({ t: 'bottle', text }));
+      return true;
+    },
+    pick() {
+      if (!this.online) return false;
+      this.ws.send(JSON.stringify({ t: 'pick' }));
       return true;
     },
 

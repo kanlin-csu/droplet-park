@@ -252,3 +252,23 @@ button:active { transform: translate(3px, 3px); box-shadow: none; }
 #picRow button, #picRow select { font: inherit; font-size: 14px; padding: 4px 10px; }
 #picClear { padding: 4px 8px; }
 #picHint { margin: 0 0 8px; font-size: 12px; }
+
+/* 放天燈、漂流瓶、今日洋流 */
+#lanternBtn { font-size: 13px; padding: 6px 12px; background: #ff8a65; color: var(--ink); pointer-events: auto; }
+#flow { background: rgba(30,127,168,.9); color: #fff; padding: 5px 12px; font-size: 13px; border: 3px solid var(--ink); box-shadow: 4px 4px 0 rgba(18,50,63,.85); pointer-events: auto; }
+#flow b { font-weight: 400; }
+@media (max-width: 520px) { #flow { font-size: 12px; padding: 4px 8px; } #lanternBtn, #flow { padding: 4px 8px; } #lanternBtn .lbl, #flow .lbl { display: none; } }
+#flow.pulse { animation: flowPulse .8s ease-out; }
+@keyframes flowPulse { 0% { transform: scale(1.25); background: #b3e5fc; } 100% { transform: scale(1); } }
+#bottleBtn {
+  position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 5;
+  background: #b3e5fc; color: var(--ink); font-size: 16px; padding: 8px 16px;
+}
+#bottleBtn[hidden], #bottlePanel[hidden], #lanternPanel[hidden], #bottleRead[hidden] { display: none; }
+.wish-card { width: min(380px, 100%); display: flex; flex-direction: column; gap: 10px; }
+.wish-card h2 { margin: 0; font-weight: 400; font-size: 20px; text-align: center; }
+.wish-card .hint { margin: 0; text-align: center; }
+.wish-card form { display: flex; gap: 6px; }
+.wish-card form input { flex: 1; min-width: 0; }
+#bottleRead { border: 2px dashed var(--ink); background: #f3fbff; padding: 8px 10px; }
+#bottleText { margin: 0 0 4px; font-size: 16px; line-height: 1.5; word-break: break-word; }

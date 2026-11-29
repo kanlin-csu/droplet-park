@@ -46,6 +46,8 @@
       <span id="online"></span>
       <span id="chestCount"></span>
       <button id="questBtn" type="button">📖 任務</button>
+      <button id="lanternBtn" type="button" title="放天燈">🏮<span class="lbl"> 放天燈</span></button>
+      <span id="flow" title="今天大家的抱抱、天燈、漂流瓶，匯成的洋流">💧<span class="lbl"> 今日洋流</span> <b id="flowN">0</b></span>
       <button id="soundBtn" type="button">🔇</button>
       <span class="help">方向鍵 / WASD 移動，或點地面走過去</span>
     </div>
@@ -109,6 +111,38 @@
     </div>
   </div>
 
+  <!-- 放天燈 -->
+  <div id="lanternPanel" class="overlay" hidden>
+    <div class="card wish-card">
+      <h2>🏮 放一盞天燈</h2>
+      <p class="hint">寫一句心願，天燈會從你站的地方慢慢飛上天，大家都看得到。</p>
+      <form id="lanternForm" autocomplete="off">
+        <input id="lanternInput" maxlength="30" placeholder="願大家都好好的">
+        <button type="submit">放</button>
+      </form>
+      <button id="lanternClose" type="button">先不要</button>
+    </div>
+  </div>
+
+  <!-- 漂流瓶 -->
+  <button id="bottleBtn" type="button" hidden>🍶 漂流瓶</button>
+  <div id="bottlePanel" class="overlay" hidden>
+    <div class="card wish-card">
+      <h2>🍶 河邊的漂流瓶</h2>
+      <div id="bottleRead" hidden>
+        <p id="bottleText"></p>
+        <p id="bottleFrom" class="hint"></p>
+      </div>
+      <button id="bottlePick" type="button">🌊 撈一個瓶子</button>
+      <p class="hint">或寫一段話丟進河裡，會被某個人撿到。不要留下電話、地址等個人資料。</p>
+      <form id="bottleForm" autocomplete="off">
+        <input id="bottleInput" maxlength="60" placeholder="給撿到的人一句話…">
+        <button type="submit">丟</button>
+      </form>
+      <button id="bottleClose" type="button">回岸上</button>
+    </div>
+  </div>
+
   <!-- 任務冊 -->
   <div id="questModal" class="overlay" hidden>
     <div class="card quest-card">
@@ -134,6 +168,7 @@
   <script src="guardian.js"></script>
   <script src="sfx.js"></script>
   <script src="ambience.js"></script>
+  <script src="wishes.js"></script>
   <script src="quests.js"></script>
   <script src="minimap.js"></script>
 </body>
