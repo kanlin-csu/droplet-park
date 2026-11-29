@@ -292,12 +292,38 @@
   }
   input.addEventListener('input', refreshSuggest);
   input.addEventListener('blur', () => setTimeout(() => { sug.hidden = true; }, 150));
-  // 點聊天紀錄裡的名字，就能 @ 他
+  // 點聊天紀錄裡的名字：可以 @ 他，或靜音他
+  let muted = new Set();
+  try { muted = new Set(JSON.parse(storage.get('droplet:muted') || '[]')); } catch { /* 忽略 */ }
+  const isMuted = (name) => muted.has(name);
+  const menu = $('nameMenu');
+  let menuName = null;
   $('chatLog').addEventListener('click', (e) => {
     const b = e.target.closest('.who');
     if (!b || !Game.me || b.dataset.name === Game.me.name) return;
-    input.value = (input.value ? input.value.trimEnd() + ' ' : '') + '@' + b.dataset.name + ' ';
-    input.focus();
+    menuName = b.dataset.name;
+    $('nmTitle').textContent = menuName;
+    $('nmMute').textContent = isMuted(menuName) ? '🔈 取消靜音' : '🔇 靜音（看不到他說的話）';
+    const r = b.getBoundingClientRect();
+    menu.style.left = Math.min(r.left, innerWidth - 220) + 'px';
+    menu.style.top = Math.max(8, r.top - 96) + 'px';
+    menu.hidden = false;
+    e.stopPropagation();
+  });
+  document.addEventListener('click', (e) => { if (!menu.contains(e.target)) menu.hidden = true; });
+  $('nmMention').addEventListener('click', () => {
+    input.value = (input.value ? input.value.trimEnd() + ' ' : '') + '@' + menuName + ' ';
+    menu.hidden = true; input.focus();
+  });
+  $('nmMute').addEventListener('click', () => {
+    if (isMuted(menuName)) muted.delete(menuName); else muted.add(menuName);
+    storage.set('droplet:muted', JSON.stringify([...muted]));
+    for (const el of document.querySelectorAll('#chatLog .who')) {
+      if (el.dataset.name === menuName) el.parentElement.classList.toggle('muted', isMuted(menuName));
+    }
+    for (const p of Game.players.values()) if (p.name === menuName) p.bubble = null;
+    Net.system(isMuted(menuName) ? `已靜音 ${menuName}，只有你看不到他說的話` : `已取消靜音 ${menuName}`);
+    menu.hidden = true;
   });
 
   const toast = $('toast');
@@ -315,5 +341,5 @@
     }
   }
 
-  window.Interact = { onEmote, mentioned, NPCS };
+  window.Interact = { onEmote, mentioned, isMuted, NPCS };
 })();

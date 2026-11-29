@@ -45,9 +45,14 @@
         case 'welcome':
           this.online = true;
           this.me.serverId = m.id;
+          if (m.name && m.name !== this.me.name) { // 伺服器改了名字（保留字）
+            this.me.name = m.name;
+            this.me.look = Avatar.makeLook(m.name);
+            document.getElementById('me').textContent = `💧 ${m.name}`;
+          }
           for (const p of m.players) addRemote(p);
           logEl.innerHTML = '';
-          for (const h of m.history) line(h.name, h.text, false, true);
+          for (const h of m.history) if (!(window.Interact && Interact.isMuted(h.name))) line(h.name, h.text, false, true);
           system('已連上樂園，大家都在這裡 💧');
           updateCount();
           break;
@@ -67,12 +72,14 @@
           break;
         }
         case 'chat': {
+          if (window.Interact && Interact.isMuted(m.name)) break;
           const p = m.id === this.me.serverId ? this.me : P.get(m.id);
           if (p) Game.say(p, m.text);
           line(m.name, m.text, m.id === this.me.serverId);
           break;
         }
         case 'emote':
+          if (window.Interact && Interact.isMuted(m.name)) break;
           if (window.Interact) Interact.onEmote(m, m.id === this.me.serverId);
           break;
         case 'visit':
