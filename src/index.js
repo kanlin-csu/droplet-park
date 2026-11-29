@@ -123,7 +123,7 @@ export class Park extends DurableObject {
       const p = {
         id: crypto.randomUUID().slice(0, 8), name, ip: a.ip,
         x: num(m.x, 0, WORLD.W), y: num(m.y, 0, WORLD.H), facing: 1, moving: false,
-        chatTimes: [],
+        chatTimes: [], title: m.title === true, // 完成任務冊的「洋流守護者」稱號
       };
       ws.serializeAttachment(p);
       ws.send(JSON.stringify({ t: 'welcome', id: p.id, name: p.name, players: this.players().filter((q) => q.id !== p.id), history: await this.loadHistory() }));
@@ -144,6 +144,13 @@ export class Park extends DurableObject {
     }
 
     if (m.t === 'emote') return this.emote(ws, a, m);
+    if (m.t === 'title') {
+      if (a.title) return;
+      a.title = true;
+      ws.serializeAttachment(a);
+      this.broadcast({ t: 'title', id: a.id, name: a.name });
+      return;
+    }
     if (m.t === 'ask') return this.ask(ws, a, m);
 
     if (m.t === 'chat') {
@@ -269,5 +276,5 @@ export class Park extends DurableObject {
 }
 
 function publicPlayer(p) { // 不把 IP 傳給別人
-  return { id: p.id, name: p.name, x: p.x, y: p.y, facing: p.facing, moving: p.moving };
+  return { id: p.id, name: p.name, x: p.x, y: p.y, facing: p.facing, moving: p.moving, title: !!p.title };
 }

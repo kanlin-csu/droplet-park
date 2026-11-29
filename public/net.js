@@ -18,7 +18,7 @@
       this.ws = ws;
       ws.onopen = () => {
         this.retry = 0;
-        ws.send(JSON.stringify({ t: 'join', name: me.name, x: me.x, y: me.y }));
+        ws.send(JSON.stringify({ t: 'join', name: me.name, x: me.x, y: me.y, title: !!(window.Quests && Quests.done()) }));
       };
       ws.onmessage = (e) => { try { this.handle(JSON.parse(e.data)); } catch { /* 忽略壞訊息 */ } };
       ws.onclose = () => {
@@ -88,6 +88,12 @@
         case 'answer':
           if (window.Guardian) Guardian.onAnswer(m);
           break;
+        case 'title': {
+          const p = m.id === this.me.serverId ? this.me : P.get(m.id);
+          if (p) p.title = true;
+          if (m.id !== this.me.serverId) system(`🌊 ${m.name} 完成了任務冊，成為「洋流守護者」！`);
+          break;
+        }
         case 'notice':
           system(m.text);
           break;
@@ -104,6 +110,10 @@
       if (!this.online) return false;
       this.ws.send(JSON.stringify({ t: 'ask', text, history, rid }));
       return true;
+    },
+
+    title() {
+      if (this.online) this.ws.send(JSON.stringify({ t: 'title' }));
     },
 
     chat(text) {
@@ -165,7 +175,7 @@
 
   function addRemote(p) {
     const r = Game.makePlayer(p.id, p.name, p.x, p.y);
-    r.rx = p.x; r.ry = p.y; r.facing = p.facing; r.remote = true;
+    r.rx = p.x; r.ry = p.y; r.facing = p.facing; r.remote = true; r.title = !!p.title;
     Game.players.set(p.id, r);
   }
 

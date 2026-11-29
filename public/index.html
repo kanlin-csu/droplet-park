@@ -35,6 +35,7 @@
       <span id="me"></span>
       <span id="online"></span>
       <span id="chestCount"></span>
+      <button id="questBtn" type="button">📖 任務</button>
       <span class="help">方向鍵 / WASD 移動，或點地面走過去</span>
     </div>
     <canvas id="minimap" title="小地圖（點一下放大）"></canvas>
@@ -86,6 +87,22 @@
     </div>
   </div>
 
+  <!-- 任務冊 -->
+  <div id="questModal" class="overlay" hidden>
+    <div class="card quest-card">
+      <h2>📖 任務冊</h2>
+      <ol id="qList"></ol>
+      <p id="qLocked" class="hint">全部完成會有驚喜喔 🎆</p>
+      <div id="qBook" hidden>
+        <h3>📜 金句冊</h3>
+        <ul id="qBookList"></ul>
+        <button id="qFire" type="button">🎆 再看一次煙火</button>
+      </div>
+      <p class="hint">進度存在這個瀏覽器裡。</p>
+      <button id="qClose" type="button">好</button>
+    </div>
+  </div>
+
   <script src="avatar.js"></script>
   <script src="world.js"></script>
   <script src="game.js"></script>
@@ -93,6 +110,7 @@
   <script src="net.js"></script>
   <script src="interact.js"></script>
   <script src="guardian.js"></script>
+  <script src="quests.js"></script>
   <script src="minimap.js"></script>
 </body>
 </html>

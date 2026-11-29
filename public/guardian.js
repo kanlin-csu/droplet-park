@@ -36,7 +36,7 @@
       Game.say(g, LINES[Math.floor(now / 30000) % LINES.length]);
     }
     const me = Game.me;
-    btn.hidden = !me || !panel.hidden || Math.hypot(me.x - POS.x, me.y - POS.y) > NEAR;
+    btn.hidden = !me || !!document.querySelector('.overlay:not([hidden])') || Math.hypot(me.x - POS.x, me.y - POS.y) > NEAR;
   }
   Game.beforeFrame.push(place);
 
@@ -64,6 +64,7 @@
     if (!text || waiting) return;
     input.value = '';
     bubble('u', text);
+    window.dispatchEvent(new CustomEvent('droplet:talk'));
     rid++;
     const sent = Net.ask(text, history.slice(-6), rid);
     history.push({ r: 'u', c: text });
