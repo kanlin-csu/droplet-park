@@ -305,6 +305,11 @@
     RIVERSIDE.push([Math.round(x + 8), y]);
   }
 
+  // 松山機場：跑道東西向，北邊基隆河、南邊民權東路
+  const [RWX0, RWY] = G(121.538, 25.0697), [RWX1] = G(121.566, 25.0697);
+  const AIRPORT = { x0: RWX0 - 220, x1: RWX1 + 70, y0: RWY - 90, y1: RWY + 110, rx0: RWX0, rx1: RWX1, ry: RWY };
+  const inAirport = (x, y, pad = 0) => x > AIRPORT.x0 - pad && x < AIRPORT.x1 + pad && y > AIRPORT.y0 - pad && y < AIRPORT.y1 + pad;
+
   // 行政區、地名（地上的大字）
   const AREAS = [
     ['北投', 121.497, 25.137], ['士林', 121.535, 25.103], ['陽明山', 121.555, 25.140], ['內湖', 121.590, 25.077],
@@ -353,7 +358,7 @@
   for (let i = 0; i < 30000 && props.filter((p) => p.type === 'house').length < 140; i++) {
     const x = rand() * W, y = rand() * H;
     if (rand() > Math.exp(-Math.hypot(x - DOWNTOWN.x, y - DOWNTOWN.y) / 1500)) continue;
-    if (!solidGround(x, y, 60) || inHill(x, y) || onRoad(x, y, 45) || nearLandmark(x, y, 110) || inPark(x, y)) continue;
+    if (!solidGround(x, y, 60) || inHill(x, y) || onRoad(x, y, 45) || nearLandmark(x, y, 110) || inPark(x, y) || inAirport(x, y, 70)) continue;
     if (polyDist(x, y, WEST) < 48 + 140) continue; // 河岸步道留給散步的人
     if (Math.hypot(x - SPAWN.x, y - SPAWN.y) < 160 || (y > PIER.y0 - 120 && y < PIER.y1 + 120 && x < BANK + 200)) continue;
     if (props.some((p) => p.type === 'house' && Math.abs(p.x - x) < 125 && Math.abs(p.y - y) < 120)) continue;
@@ -366,7 +371,7 @@
       const [cx, cy, nx, ny] = pointAt(line, s);
       for (const side of [-1, 1]) {
         const x = cx + nx * side * (ROAD_W / 2 + 24), y = cy + ny * side * (ROAD_W / 2 + 24) + (ny * side > 0.5 ? 12 : 0);
-        if (!solidGround(x, y, 30) || onRoad(x, y, 22) || nearLandmark(x, y, 40) || inPark(x, y) || inHill(x, y)) continue;
+        if (!solidGround(x, y, 30) || onRoad(x, y, 22) || nearLandmark(x, y, 40) || inPark(x, y) || inHill(x, y) || inAirport(x, y, 10)) continue;
         if (Math.hypot(x - SPAWN.x, y - SPAWN.y) < 90) continue;
         if (polyDist(x, y, WEST) < 48 + 100) continue;
         props.push({ type: 'tree' + Math.floor(rand() * 3), x, y, r: 16, small: true });
@@ -500,11 +505,39 @@
       if (k > 0.3) return '#145f80';
       return (x * 5 + y * 3) % 17 ? '#0b4f6c' : '#10577a';
     });
-    // 松山機場跑道
-    const [rx0, ry0] = G(121.538, 25.0697), [rx1] = G(121.566, 25.0697);
-    rect(A(rx0), A(ry0), A(rx1 - rx0), 12, '#9ea3a8');
-    rect(A(rx0) + 2, A(ry0) + 2, A(rx1 - rx0) - 4, 8, '#7c8187');
-    for (let x = A(rx0) + 8; x < A(rx1) - 8; x += 10) rect(x, A(ry0) + 6, 5, 1, '#f2f2f2');
+    // 松山機場：修剪過的草地、跑道、滑行道、航廈和塔台
+    {
+      const ax0 = A(AIRPORT.x0), ax1 = A(AIRPORT.x1), ay0 = A(AIRPORT.y0), ay1 = A(AIRPORT.y1);
+      for (let y = ay0; y < ay1; y++) {
+        for (let x = ax0; x < ax1; x++) {
+          if (water[y * AW + x]) continue;
+          px(x, y, Math.floor((x - ax0) / 8) % 2 ? '#7fb26e' : '#88ba76');
+        }
+      }
+      for (let x = ax0; x < ax1; x += 2) { px(x, ay0, '#c9c9c9'); px(x, ay1 - 1, '#c9c9c9'); } // 圍籬
+      for (let y = ay0; y < ay1; y += 2) { px(ax0, y, '#c9c9c9'); px(ax1 - 1, y, '#c9c9c9'); }
+      const x0 = A(AIRPORT.rx0), x1 = A(AIRPORT.rx1), ry = A(AIRPORT.ry);
+      rect(x0, ry, x1 - x0, 14, '#9ea3a8');
+      rect(x0 + 1, ry + 1, x1 - x0 - 2, 12, '#6f747b');
+      for (let x = x0 + 10; x < x1 - 10; x += 10) rect(x, ry + 6, 5, 1, '#f2f2f2'); // 中線
+      for (let i = 0; i < 5; i++) { rect(x0 + 3, ry + 2 + i * 2, 4, 1, '#f2f2f2'); rect(x1 - 7, ry + 2 + i * 2, 4, 1, '#f2f2f2'); } // 斑馬線
+      for (let x = x0; x < x1; x += 6) { px(x, ry - 1, '#ffd54f'); px(x, ry + 14, '#ffd54f'); } // 跑道燈
+      const ty = ry + 22; // 滑行道
+      rect(x0 + 20, ty, x1 - x0 - 40, 5, '#8a8f96');
+      for (let x = x0 + 24; x < x1 - 24; x += 6) px(x, ty + 2, '#ffd54f');
+      rect(x0 + 20, ry + 14, 5, 8, '#8a8f96'); rect(x1 - 25, ry + 14, 5, 8, '#8a8f96');
+      // 航廈（跑道西邊）
+      const bx = x0 - 64, by = ry - 6;
+      rect(bx + 56, ty, x0 + 20 - bx - 56, 5, '#8a8f96');
+      rect(bx, by, 56, 3, '#5d6670');
+      rect(bx, by + 3, 56, 18, '#e9edf0');
+      for (let x = bx + 3; x < bx + 54; x += 4) rect(x, by + 6, 2, 9, '#6fa8d6');
+      rect(bx, by + 21, 56, 1, '#8a9096');
+      // 塔台
+      const cx = bx - 12;
+      rect(cx, by - 6, 6, 27, '#d8dde2'); rect(cx - 2, by - 12, 10, 6, '#4a6b80'); rect(cx - 3, by - 13, 12, 1, '#2d3e4a');
+      px(cx + 2, by - 15, '#ff3b3b');
+    }
     // 道路（過河的地方就是橋）
     for (const r of ROADS) paintLine(r, ROAD_W / 2 + 4, (d, x, y) => {
       if (d >= ROAD_W / 2 + 4) return null;
@@ -646,7 +679,7 @@
     return spr ? spr.height * S : 300;
   }
 
-  window.World = { inWater,
+  window.World = { inWater, AIRPORT,
     S, W, H, AW, AH, SPAWN, CAMPFIRE, PLACES, CROSS, RIVERSIDE, AREAS, HILLS, RIVERS, ROADS, G,
     props, chests, placeChests, walkable, drawWater, drawProp, drawChest, propHeight, A,
     get background() {
