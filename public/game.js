@@ -32,6 +32,13 @@
   const players = new Map();
   let me = null;
 
+  // 被你靜音的人，自訂圖片也換回原本的小水滴
+  function lookFor(p) {
+    if (!p.look.pic || !(window.Interact && Interact.isMuted(p.id))) return p.look;
+    if (!p.plainLook) p.plainLook = Avatar.makeLook(p.name);
+    return p.plainLook;
+  }
+
   function makePlayer(id, name, x, y) {
     return {
       id, name, look: Avatar.makeLook(name),
@@ -44,12 +51,56 @@
   const saved = storage.get('droplet:name');
   if (saved) nameInput.value = saved;
 
+  // ===== 自訂圖片 =====
+  let pic = storage.get('droplet:pic');
+  let picImg = null; // 這次選的原圖，只留在記憶體裡，用來換樣式
+  if (!Avatar.validPic(pic)) pic = null;
+  const picBtn = document.getElementById('picBtn'), picMode = document.getElementById('picMode');
+  const picClear = document.getElementById('picClear'), picFile = document.getElementById('picFile');
+  function picUI() {
+    picMode.hidden = picClear.hidden = !pic;
+    document.getElementById('picHint').hidden = false;
+    picBtn.textContent = pic ? '🖼️ 換一張' : '🖼️ 用自己的圖片';
+    if (pic) picMode.value = pic[0];
+    picMode.disabled = !picImg; // 重新整理後沒有原圖，要換樣式就重選一次
+  }
+  picUI();
+  document.getElementById('picHint').hidden = !pic;
+  picBtn.addEventListener('click', () => picFile.click());
+  picFile.addEventListener('change', () => {
+    const f = picFile.files && picFile.files[0];
+    picFile.value = '';
+    if (!f || !/^image\//.test(f.type) || f.size > 15 * 1024 * 1024) return;
+    const url = URL.createObjectURL(f);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      picImg = img;
+      pic = Avatar.pixelate(img, pic ? picMode.value : 'd');
+      storage.set('droplet:pic', pic);
+      picUI();
+    };
+    img.onerror = () => URL.revokeObjectURL(url);
+    img.src = url;
+  });
+  picMode.addEventListener('change', () => {
+    if (!picImg) return;
+    pic = Avatar.pixelate(picImg, picMode.value);
+    storage.set('droplet:pic', pic);
+  });
+  picClear.addEventListener('click', () => {
+    pic = null; picImg = null;
+    try { localStorage.removeItem('droplet:pic'); } catch { /* 忽略 */ }
+    picUI();
+  });
+  const lookOf = (name) => (pic ? { ...Avatar.makeLook(name), pic } : Avatar.makeLook(name));
+
   let previewT = 0;
   function drawPreview() {
     previewT += 1 / 60;
     pctx.clearRect(0, 0, preview.width, preview.height);
     pctx.imageSmoothingEnabled = false;
-    const look = Avatar.makeLook(nameInput.value || '小水滴');
+    const look = lookOf(nameInput.value || '小水滴');
     const spr = Avatar.sprite(look, 1);
     const bob = Math.floor(previewT * 2) % 2;
     pctx.drawImage(spr, 20, 8 - bob * 6, Avatar.SW * 6, Avatar.SH * 6);
@@ -63,6 +114,7 @@
     if (!name) return;
     storage.set('droplet:name', name);
     me = makePlayer('me', name, World.SPAWN.x + (Math.random() - 0.5) * 50, World.SPAWN.y + (Math.random() - 0.5) * 60);
+    me.look = lookOf(name);
     players.set(me.id, me);
     meEl.textContent = `💧 ${name}`;
     joinEl.hidden = true;
@@ -304,7 +356,7 @@
     }
     for (const fn of extraDrawables) for (const d of fn(t, visible)) drawables.push(d);
     for (const p of players.values()) {
-      drawables.push({ y: p.y, draw: () => Avatar.draw(bctx, p.look, World.A(p.x), World.A(p.y), { time: t + p.x * 0.001, moving: p.moving, facing: p.facing, squish: p.squishUntil > now }) });
+      drawables.push({ y: p.y, draw: () => Avatar.draw(bctx, lookFor(p), World.A(p.x), World.A(p.y), { time: t + p.x * 0.001, moving: p.moving, facing: p.facing, squish: p.squishUntil > now }) });
     }
     drawables.sort((a, b) => a.y - b.y);
     for (const d of drawables) d.draw();

@@ -18,7 +18,7 @@
       this.ws = ws;
       ws.onopen = () => {
         this.retry = 0;
-        ws.send(JSON.stringify({ t: 'join', name: me.name, x: me.x, y: me.y, title: !!(window.Quests && Quests.done()) }));
+        ws.send(JSON.stringify({ t: 'join', name: me.name, x: me.x, y: me.y, title: !!(window.Quests && Quests.done()), pic: me.look.pic || null }));
       };
       ws.onmessage = (e) => { try { this.handle(JSON.parse(e.data)); } catch { /* 忽略壞訊息 */ } };
       ws.onclose = () => {
@@ -47,7 +47,7 @@
           this.me.serverId = m.id;
           if (m.name && m.name !== this.me.name) { // 伺服器改了名字（保留字）
             this.me.name = m.name;
-            this.me.look = Avatar.makeLook(m.name);
+            this.me.look = { ...Avatar.makeLook(m.name), pic: this.me.look.pic };
             document.getElementById('me').textContent = `💧 ${m.name}`;
           }
           for (const p of m.players) addRemote(p);
@@ -176,6 +176,7 @@
   function addRemote(p) {
     const r = Game.makePlayer(p.id, p.name, p.x, p.y);
     r.rx = p.x; r.ry = p.y; r.facing = p.facing; r.remote = true; r.title = !!p.title;
+    if (Avatar.validPic(p.pic)) r.look = { ...r.look, pic: p.pic };
     Game.players.set(p.id, r);
   }
 

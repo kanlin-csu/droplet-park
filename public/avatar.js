@@ -59,14 +59,77 @@
   const SW = 20, SH = 24, BX = 2, BY = 5; // 精靈圖大小與本體位置
   const INK = '#1d2b33';
 
+  // ---- 自訂圖片：在瀏覽器裡縮成 20x24、16 色的點陣圖，只傳這串字，不傳原圖 ----
+  // 格式：第 1 個字是模式（d = 水滴形、f = 完整圖），後面 480 個字每格一個（0-f 調色盤、. 透明）
+  const PAL = ['#000000', '#1d2b53', '#7e2553', '#008751', '#ab5236', '#5f574f', '#c2c3c7', '#fff1e8',
+    '#ff004d', '#ffa300', '#ffec27', '#00e436', '#29adff', '#83769c', '#ff77a8', '#ffccaa'];
+  const PAL_RGB = PAL.map((h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)));
+  const PIC_RE = /^[df][0-9a-f.]{480}$/;
+  const validPic = (s) => typeof s === 'string' && PIC_RE.test(s);
+  function nearest(r, g, b) {
+    let best = 0, bd = Infinity;
+    for (let i = 0; i < PAL_RGB.length; i++) {
+      const [pr, pg, pb] = PAL_RGB[i];
+      const d = 2 * (r - pr) ** 2 + 4 * (g - pg) ** 2 + 3 * (b - pb) ** 2;
+      if (d < bd) { bd = d; best = i; }
+    }
+    return best.toString(16);
+  }
+  function inBody(x, y) { // (x, y) 是精靈圖座標，回傳是否在水滴本體裡（不含外框）
+    const row = BODY[y - BY];
+    const ch = row && row[x - BX];
+    return !!ch && ch !== '.' && ch !== 'O';
+  }
+  function pixelate(img, mode) {
+    // 水滴形：圖片填進水滴本體的範圍；完整圖：整張 20x24
+    const box = mode === 'd' ? { x: BX, y: BY, w: 16, h: 18 } : { x: 0, y: 0, w: SW, h: SH };
+    const c = document.createElement('canvas');
+    c.width = box.w; c.height = box.h;
+    const g = c.getContext('2d');
+    g.imageSmoothingEnabled = true;
+    g.imageSmoothingQuality = 'high';
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    const k = Math.max(box.w / iw, box.h / ih); // 置中裁切，填滿
+    const dw = iw * k, dh = ih * k;
+    g.drawImage(img, (box.w - dw) / 2, (box.h - dh) / 2, dw, dh);
+    const d = g.getImageData(0, 0, box.w, box.h).data;
+    let out = mode;
+    for (let y = 0; y < SH; y++) {
+      for (let x = 0; x < SW; x++) {
+        const lx = x - box.x, ly = y - box.y;
+        if (lx < 0 || ly < 0 || lx >= box.w || ly >= box.h || (mode === 'd' && !inBody(x, y))) { out += '.'; continue; }
+        const i = (ly * box.w + lx) * 4;
+        out += d[i + 3] < 128 ? (mode === 'd' ? '7' : '.') : nearest(d[i], d[i + 1], d[i + 2]);
+      }
+    }
+    return out;
+  }
+  function drawPic(g, px, pic, look) {
+    const mode = pic[0];
+    if (mode === 'd') { // 水滴外框，用原本的顏色
+      const O = `hsl(${look.hue} ${look.sat}% ${Math.max(12, look.light - 38)}%)`;
+      BODY.forEach((row, y) => { for (let x = 0; x < row.length; x++) if (row[x] === 'O') px(BX + x, BY + y, O); });
+    }
+    for (let y = 0; y < SH; y++) {
+      for (let x = 0; x < SW; x++) {
+        const ch = pic[1 + y * SW + x];
+        if (ch !== '.') px(x, y, PAL[parseInt(ch, 16)]);
+      }
+    }
+    if (mode === 'd') { px(BX + 4, BY + 5, 'rgba(255,255,255,.8)'); px(BX + 4, BY + 6, 'rgba(255,255,255,.6)'); }
+  }
+
   const cache = new Map();
   function sprite(look, facing) {
-    const key = JSON.stringify(look) + facing;
+    const pic = validPic(look.pic) ? look.pic : null;
+    const key = pic ? `pic${look.hue}|${look.sat}|${look.light}|${pic}` : JSON.stringify(look) + facing; // 自訂圖片不左右翻，字才不會反過來
     if (cache.has(key)) return cache.get(key);
+    if (cache.size > 300) cache.clear();
     const c = document.createElement('canvas');
     c.width = SW; c.height = SH;
     const g = c.getContext('2d');
     const px = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+    if (pic) { drawPic(g, px, pic, look); cache.set(key, c); return c; }
     const { hue: h, sat: s, light: l } = look;
     const pal = {
       O: `hsl(${h} ${s}% ${Math.max(12, l - 38)}%)`,
@@ -187,5 +250,5 @@
     return c;
   }
 
-  window.Avatar = { makeLook, draw, sprite, icon, hash, SW, SH };
+  window.Avatar = { makeLook, draw, sprite, icon, hash, pixelate, validPic, SW, SH };
 })();
