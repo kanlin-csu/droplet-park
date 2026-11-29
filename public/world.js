@@ -416,25 +416,50 @@
     bg = document.createElement('canvas');
     bg.width = AW; bg.height = AH;
     const g = bg.getContext('2d');
-    const px = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+    // 直接寫進像素陣列，比一格一格 fillRect 快很多
+    const img = g.createImageData(AW, AH), data = img.data;
+    const rgb = new Map();
+    const parse = (col) => {
+      let v = rgb.get(col);
+      if (!v) { const n = parseInt(col.slice(1), 16); v = [(n >> 16) & 255, (n >> 8) & 255, n & 255]; rgb.set(col, v); }
+      return v;
+    };
+    const px = (x, y, col) => {
+      if (x < 0 || y < 0 || x >= AW || y >= AH) return;
+      const v = parse(col), i = (y * AW + x) * 4;
+      data[i] = v[0]; data[i + 1] = v[1]; data[i + 2] = v[2]; data[i + 3] = 255;
+    };
+    const rect = (x, y, w, h, col) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) px(x + i, y + j, col); };
     // 線（河、路）附近的每一格，依「到整條線的距離」上色（d 是世界單位）
+    // 只跟附近的線段算距離，避免整張地圖每一格都把整條線掃一遍
     const paintLine = (pts, reach, colorAt) => {
-      const done = new Set();
+      const segs = [];
       for (let i = 0; i < pts.length - 1; i++) {
         const a = pts[i], b = pts[i + 1];
-        const x0 = Math.max(0, A(Math.min(a[0], b[0]) - reach)), x1 = Math.min(AW - 1, A(Math.max(a[0], b[0]) + reach));
-        const y0 = Math.max(0, A(Math.min(a[1], b[1]) - reach)), y1 = Math.min(AH - 1, A(Math.max(a[1], b[1]) + reach));
-        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-          if (segDist(x * S, y * S, a, b) >= reach || done.has(y * AW + x)) continue;
-          done.add(y * AW + x);
-          const c = colorAt(polyDist(x * S, y * S, pts), x, y);
-          if (c) px(x, y, c);
+        segs.push({ a, b, x0: Math.min(a[0], b[0]) - reach, x1: Math.max(a[0], b[0]) + reach, y0: Math.min(a[1], b[1]) - reach, y1: Math.max(a[1], b[1]) + reach });
+      }
+      const done = new Uint8Array(AW * AH);
+      for (const sg of segs) {
+        const near = segs.filter((o) => o.x0 <= sg.x1 && o.x1 >= sg.x0 && o.y0 <= sg.y1 && o.y1 >= sg.y0);
+        for (let y = Math.max(0, A(sg.y0)); y <= Math.min(AH - 1, A(sg.y1)); y++) {
+          for (let x = Math.max(0, A(sg.x0)); x <= Math.min(AW - 1, A(sg.x1)); x++) {
+            const i = y * AW + x;
+            if (done[i]) continue;
+            const wx = x * S, wy = y * S;
+            let d = Infinity;
+            for (const o of near) if (wx >= o.x0 && wx <= o.x1 && wy >= o.y0 && wy <= o.y1) d = Math.min(d, segDist(wx, wy, o.a, o.b));
+            if (d >= reach) continue;
+            done[i] = 1;
+            const c = colorAt(d, x, y);
+            if (c) px(x, y, c);
+          }
         }
       }
     };
+    const water = new Uint8Array(AW * AH); // 記下哪些格子是水，畫橋的時候用
 
     // 草地
-    g.fillStyle = '#6fbf5a'; g.fillRect(0, 0, AW, AH);
+    rect(0, 0, AW, AH, '#6fbf5a');
     for (let i = 0; i < AW * AH * 0.05; i++) px(Math.floor(rand() * AW), Math.floor(rand() * AH), rand() > 0.5 ? '#5fae4c' : '#82cc6b');
     for (let i = 0; i < 1400; i++) {
       const x = Math.floor(rand() * AW), y = Math.floor(rand() * AH);
@@ -461,13 +486,14 @@
       const x = Math.floor(rand() * AW), y = Math.floor(rand() * AH);
       if (x + 14 > A(westX(y * S) - 70)) continue;
       const w = 6 + Math.floor(rand() * 8), h = 5 + Math.floor(rand() * 9);
-      g.fillStyle = ['#b9c4c9', '#c9bfb0', '#aab7c2'][i % 3]; g.fillRect(x, y - h, w, h);
-      g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x, y, w, 1);
+      rect(x, y - h, w, h, ['#b9c4c9', '#c9bfb0', '#aab7c2'][i % 3]);
+      rect(x, y, w, 1, '#73a066');
     }
     // 河岸沙地，再畫水（水會蓋過河岸）
     for (const r of RIVERS) paintLine(r.pts, r.w + 9, (d) => (d >= r.w ? '#d9c9a0' : null));
     for (const r of RIVERS) paintLine(r.pts, r.w, (d, x, y) => {
       if (d >= r.w) return null;
+      water[y * AW + x] = 1;
       const k = d / r.w;
       if (k > 0.86) return '#2a9dbf';
       if (k > 0.6) return '#1d7fa3';
@@ -476,23 +502,21 @@
     });
     // 松山機場跑道
     const [rx0, ry0] = G(121.538, 25.0697), [rx1] = G(121.566, 25.0697);
-    g.fillStyle = '#9ea3a8'; g.fillRect(A(rx0), A(ry0), A(rx1 - rx0), 12);
-    g.fillStyle = '#7c8187'; g.fillRect(A(rx0) + 2, A(ry0) + 2, A(rx1 - rx0) - 4, 8);
-    g.fillStyle = '#f2f2f2';
-    for (let x = A(rx0) + 8; x < A(rx1) - 8; x += 10) g.fillRect(x, A(ry0) + 6, 5, 1);
+    rect(A(rx0), A(ry0), A(rx1 - rx0), 12, '#9ea3a8');
+    rect(A(rx0) + 2, A(ry0) + 2, A(rx1 - rx0) - 4, 8, '#7c8187');
+    for (let x = A(rx0) + 8; x < A(rx1) - 8; x += 10) rect(x, A(ry0) + 6, 5, 1, '#f2f2f2');
     // 道路（過河的地方就是橋）
     for (const r of ROADS) paintLine(r, ROAD_W / 2 + 4, (d, x, y) => {
       if (d >= ROAD_W / 2 + 4) return null;
-      const water = inWater(x * S, y * S);
-      if (d >= ROAD_W / 2) return water ? '#5b3a24' : '#c9c4b8'; // 橋的欄杆 / 人行道
-      return water ? '#8a8f96' : '#6b6f78';
+      const wet = water[y * AW + x];
+      if (d >= ROAD_W / 2) return wet ? '#5b3a24' : '#c9c4b8'; // 橋的欄杆 / 人行道
+      return wet ? '#8a8f96' : '#6b6f78';
     });
-    g.fillStyle = '#f2e6a0';
     for (const r of ROADS) {
       const line = measure({ pts: r });
       for (let s = 0; s < line.len; s += 24) {
         const [x, y, nx, ny] = pointAt(line, s);
-        if (Math.abs(nx) > Math.abs(ny)) g.fillRect(A(x), A(y), 1, 4); else g.fillRect(A(x), A(y), 4, 1);
+        if (Math.abs(nx) > Math.abs(ny)) rect(A(x), A(y), 1, 4, '#f2e6a0'); else rect(A(x), A(y), 4, 1, '#f2e6a0');
       }
     }
     // 大安森林公園：草皮、步道、營火廣場
@@ -514,6 +538,7 @@
       const c = ['#ff8fab', '#ffd166', '#ffffff', '#cdb4db', '#ff9f68'][Math.floor(rand() * 5)];
       px(x, y, c); px(x - 1, y, c); px(x + 1, y, c); px(x, y - 1, c); px(x, y + 1, '#3f8a35');
     }
+    g.putImageData(img, 0, 0);
   }
 
   // ===== 河面動畫：洋流光點順著河往下游流 =====
@@ -624,6 +649,9 @@
   window.World = {
     S, W, H, AW, AH, SPAWN, CAMPFIRE, PLACES, CROSS, RIVERSIDE, AREAS, HILLS, RIVERS, ROADS, G,
     props, chests, placeChests, walkable, drawWater, drawProp, drawChest, propHeight, A,
-    get background() { if (!bg) buildBackground(); return bg; },
+    get background() {
+      if (!bg) { const t0 = performance.now(); buildBackground(); this.buildMs = Math.round(performance.now() - t0); }
+      return bg;
+    },
   };
 })();
