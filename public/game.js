@@ -201,12 +201,24 @@
 
   function drawLabel(p, t) {
     const y = p.y - 84;
-    ctx.font = `14px ${FONT}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    const w = ctx.measureText(p.name).width + 14;
-    pixelBox(p.x - w / 2, y - 11, w, 22, p.visitor ? '#d6f0ff' : 'rgba(255,253,247,.92)', INK);
+    // 名牌左邊的小標籤：分清楚誰是真人、誰是 NPC
+    const tag = p.ai ? ['AI', '#8e5bd6'] : p.visitor ? ['致敬', '#1e7fa8'] : p.npc ? ['NPC', '#3f8a3c'] : ['真人', '#e2576b'];
+    ctx.font = `11px ${FONT}`;
+    const tw = ctx.measureText(tag[0]).width + 8;
+    ctx.font = `14px ${FONT}`;
+    const nw = ctx.measureText(p.name).width;
+    const w = nw + tw + 18;
+    const x0 = p.x - w / 2;
+    pixelBox(x0, y - 11, w, 22, p.visitor ? '#d6f0ff' : p.npc ? 'rgba(232,245,224,.95)' : 'rgba(255,253,247,.95)', INK);
+    ctx.fillStyle = tag[1];
+    ctx.fillRect(Math.round(x0 + 5), Math.round(y - 6), Math.round(tw), 13);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = `11px ${FONT}`;
+    ctx.fillText(tag[0], x0 + 5 + tw / 2, y + 1);
+    ctx.font = `14px ${FONT}`;
     ctx.fillStyle = INK;
-    ctx.fillText(p.name, p.x, y + 1);
+    ctx.fillText(p.name, x0 + 5 + tw + 4 + nw / 2, y + 1);
 
     if (p.bubble && t < p.bubbleUntil) {
       ctx.font = `16px ${FONT}`;
@@ -298,6 +310,13 @@
 
     // --- 文字層（清楚的點陣字） ---
     ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
+    // 行政區名稱（地上的大字）
+    ctx.font = `24px ${FONT}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    for (const a of World.AREAS) {
+      if (!visible(a.x, a.y + 20, 40)) continue;
+      ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fillText(a.name, a.x + 2, a.y + 2);
+      ctx.fillStyle = 'rgba(18,50,63,.5)'; ctx.fillText(a.name, a.x, a.y);
+    }
     for (const pr of World.props) {
       if (pr.label && visible(pr.x, pr.y + 60, 300)) drawPlaceLabel(pr.label, pr.x, pr.y + (pr.labelDy || 26));
       if (pr.text && visible(pr.x, pr.y, 100)) {

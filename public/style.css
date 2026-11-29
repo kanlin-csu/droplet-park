@@ -201,3 +201,14 @@ button:active { transform: translate(3px, 3px); box-shadow: none; }
 #aiForm { display: flex; gap: 6px; }
 #aiForm input { flex: 1; width: 0; }
 .ai-help { color: #b23a48 !important; }
+
+/* ===== 小地圖 ===== */
+#minimap {
+  position: absolute; top: 12px; right: 16px; pointer-events: auto; cursor: pointer;
+  border: 3px solid var(--ink); box-shadow: 4px 4px 0 rgba(18,50,63,.85); background: #6fbf5a;
+  image-rendering: auto;
+}
+@media (max-width: 520px) {
+  #minimap { top: auto; bottom: 200px; right: 12px; }
+  #minimap.big { bottom: 200px; }
+}
