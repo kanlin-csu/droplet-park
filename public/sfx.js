@@ -40,6 +40,8 @@
     stamp: () => { tone(N(60), 0, 0.12, 'square', 0.4); tone(N(67), 0.06, 0.18, 'square', 0.3); },
     done: () => [67, 72, 76, 79, 84, 88].forEach((n, i) => tone(N(n), i * 0.09, 0.3, 'triangle')),
     splash: () => [88, 84, 81, 76, 72].forEach((n, i) => tone(N(n), i * 0.05, 0.18, 'triangle', 0.35)),
+    // 隨機的五聲音階小樂句（原創、每次都不一樣）
+    sing: () => { const sc = [72, 74, 76, 79, 81, 84]; for (let i = 0; i < 6; i++) tone(N(sc[Math.floor(Math.random() * sc.length)]), i * 0.32, 0.3, 'triangle', 0.3); },
     boom: () => { tone(N(48), 0, 0.4, 'triangle', 0.6); tone(N(72 + Math.floor(Math.random() * 12)), 0.05, 0.5, 'triangle', 0.3); },
   };
 

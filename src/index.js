@@ -17,7 +17,7 @@ const clean = (s) => BAD_WORDS.reduce((t, w) => t.split(w).join('＊'.repeat([..
 const PIC_RE = /^[df][0-9a-f.]{480}$/;
 const cut = (s, n) => [...String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim()].slice(0, n).join('');
 // 保留名字：避免有人冒充沈伯洋本人、伯洋小水滴或樂園裡的散步小水滴
-const RESERVED = ['沈伯洋', '伯洋', 'puma', '粉絲致敬', '官方', '管理員', '暖暖', '阿浪', '小晴', '泡泡', '小樹', '阿北', '阿拍', '山山', '釣叔', '圓圓', '喵空', '小跑', '柴柴', '星星', '鈴鈴', '燈燈', '遷遷'];
+const RESERVED = ['沈伯洋', '伯洋', 'puma', '粉絲致敬', '官方', '管理員', '暖暖', '阿浪', '小晴', '泡泡', '小樹', '阿北', '阿拍', '山山', '釣叔', '圓圓', '喵空', '小跑', '柴柴', '星星', '鈴鈴', '燈燈', '遷遷', '高嘉瑜', '嘉瑜'];
 const isReserved = (name) => RESERVED.some((w) => name.toLowerCase().includes(w));
 const MAX_PER_IP = 5;
 // ===== 營火邊的 AI 陪伴者「燈燈」 =====
