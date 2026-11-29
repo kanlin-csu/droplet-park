@@ -29,6 +29,22 @@
         <button id="picClear" type="button" hidden title="改回原本的小水滴">✕</button>
         <input id="picFile" type="file" accept="image/*" hidden>
       </div>
+      <div id="styleRow">
+        <label>🎨 配件
+          <select id="styleAcc">
+            <option value="">依代號</option>
+            <option value="none">不戴</option>
+            <option value="leaf">葉子</option>
+            <option value="flower">小花</option>
+            <option value="beanie">毛帽</option>
+            <option value="scarf">圍巾</option>
+            <option value="star">星星</option>
+            <option value="bow">蝴蝶結</option>
+            <option value="headphones">耳機</option>
+          </select>
+        </label>
+        <label>顏色 <input id="styleHue" type="range" min="0" max="359" step="1"></label>
+      </div>
       <p class="hint" id="picHint" hidden>圖片只在你的瀏覽器裡縮成 20×24 的像素圖，原圖不會上傳。請用自己畫的或有權使用的圖，不要用別人的照片。</p>
       <form id="joinForm" autocomplete="off">
         <input id="nameInput" maxlength="12" placeholder="輸入你的代號" required>
@@ -46,6 +62,7 @@
       <span id="online"></span>
       <span id="chestCount"></span>
       <button id="questBtn" type="button">📖 任務</button>
+      <button id="moodBtn" type="button" title="今天的心情天氣">🌤️<span class="lbl"> 心情</span></button>
       <button id="lanternBtn" type="button" title="放天燈">🏮<span class="lbl"> 放天燈</span></button>
       <span id="flow" title="今天大家的抱抱、天燈、漂流瓶，匯成的洋流">💧<span class="lbl"> 今日洋流</span> <b id="flowN">0</b></span>
       <button id="soundBtn" type="button">🔇</button>
@@ -66,11 +83,19 @@
     </div>
   </div>
 
+  <!-- 心情天氣 -->
+  <div id="moodPick" hidden>
+    <b>今天的心情天氣</b>
+    <div id="moodList"></div>
+    <button id="moodNone" type="button">不顯示</button>
+  </div>
+
   <!-- 點名字跳出的選單 -->
   <div id="nameMenu" hidden>
     <b id="nmTitle"></b>
     <button id="nmMention" type="button">💬 @他</button>
     <button id="nmMute" type="button"></button>
+    <button id="nmReport" type="button">🚩 檢舉（三個人檢舉就暫時禁言）</button>
   </div>
 
   <!-- 金句寶箱 -->
@@ -170,6 +195,7 @@
   <script src="ambience.js"></script>
   <script src="wishes.js"></script>
   <script src="airport.js"></script>
+  <script src="mood.js"></script>
   <script src="quests.js"></script>
   <script src="minimap.js"></script>
 </body>

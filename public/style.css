@@ -272,3 +272,22 @@ button:active { transform: translate(3px, 3px); box-shadow: none; }
 .wish-card form input { flex: 1; min-width: 0; }
 #bottleRead { border: 2px dashed var(--ink); background: #f3fbff; padding: 8px 10px; }
 #bottleText { margin: 0 0 4px; font-size: 16px; line-height: 1.5; word-break: break-word; }
+
+/* 裝扮、心情天氣 */
+#styleRow { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 0 0 8px; font-size: 14px; }
+#styleRow label { display: flex; align-items: center; gap: 4px; }
+#styleRow select { font: inherit; font-size: 14px; padding: 2px 6px; }
+#styleHue { width: 110px; accent-color: var(--accent); box-shadow: none; border: 0; }
+#moodBtn { font-size: 13px; padding: 6px 10px; background: #fffdf4; color: var(--ink); pointer-events: auto; }
+#moodPick {
+  position: absolute; top: 64px; left: 50%; transform: translateX(-50%); z-index: 20;
+  background: var(--card); border: 3px solid var(--ink); box-shadow: 4px 4px 0 rgba(18,50,63,.85);
+  padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; align-items: center;
+}
+#moodPick[hidden] { display: none; }
+#moodPick b { font-weight: 400; }
+#moodList { display: flex; gap: 6px; }
+#moodList button { font-size: 22px; padding: 4px 8px; background: #fff; }
+#moodList button.on { background: #ffd54f; }
+#moodNone { font-size: 13px; padding: 4px 10px; background: #fff; color: var(--ink); }
+@media (max-width: 520px) { #moodBtn { padding: 4px 8px; } #moodBtn .lbl { display: none; } }

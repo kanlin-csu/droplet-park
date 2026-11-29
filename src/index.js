@@ -48,6 +48,12 @@ const askTidy = (s) => cut(String(s ?? '').replace(/\s+/g, ' '), 220);
 const WISH_MAX = 30, LANTERN_KEEP = 30 * 60 * 1000, LANTERNS = 40, LANTERN_GAP = 3 * 60 * 1000;
 const BOTTLE_MAX = 60, BOTTLES = 200, BOTTLE_DAYS = 7, BOTTLE_PICKS = 5, BOTTLE_GAP = 3 * 60 * 1000, PICK_GAP = 10 * 1000;
 const FLOW_MILE = 100; // 每匯聚 100 滴，告訴大家一次
+// ===== 心情天氣、裝扮、檢舉 =====
+const MOODS = 5; // ☀️ 🌤️ ☁️ 🌧️ ⛈️
+const ACCS = ['none', 'leaf', 'flower', 'beanie', 'scarf', 'star', 'bow', 'headphones']; // 不開放眼鏡，避免模仿伯洋小水滴
+const REPORTS_TO_MUTE = 3, MUTE_MS = 30 * 60 * 1000;
+const mood = (v) => (Number.isInteger(v) && v >= 0 && v < MOODS ? v : -1);
+const style = (v) => (v && ACCS.includes(v.acc) && Number.isInteger(v.hue) && v.hue >= 0 && v.hue < 360 ? { acc: v.acc, hue: v.hue } : null);
 const twDay = (now) => new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10);
 
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo);
@@ -131,9 +137,12 @@ export class Park extends DurableObject {
       const p = {
         id: crypto.randomUUID().slice(0, 8), name, ip: a.ip,
         x: num(m.x, 0, WORLD.W), y: num(m.y, 0, WORLD.H), facing: 1, moving: false,
-        chatTimes: [], title: m.title === true,
-        pic: typeof m.pic === 'string' && PIC_RE.test(m.pic) ? m.pic : null, // 自訂圖片：瀏覽器縮好的 20x24 點陣字串 // 完成任務冊的「洋流守護者」稱號
+        chatTimes: [], title: m.title === true, // 完成任務冊的「洋流守護者」稱號
+        pic: typeof m.pic === 'string' && PIC_RE.test(m.pic) ? m.pic : null, // 自訂圖片：瀏覽器縮好的 20x24 點陣字串
+        mood: mood(m.mood), style: style(m.style),
       };
+      const until = (await this.loadMutes())[a.ip] || 0; // 被檢舉禁言中，重新連線也一樣
+      if (until > Date.now()) p.mutedUntil = until;
       ws.serializeAttachment(p);
       ws.send(JSON.stringify({ t: 'welcome', id: p.id, name: p.name, players: this.players().filter((q) => q.id !== p.id), history: await this.loadHistory(), lanterns: await this.recentLanterns(), flow: (await this.loadFlow()).n }));
       // 通知要在 welcome 之後送，不然會被清空聊天紀錄時一起清掉
@@ -161,6 +170,15 @@ export class Park extends DurableObject {
       return;
     }
     if (m.t === 'ask') return this.ask(ws, a, m);
+    if (m.t === 'mood') {
+      const now = Date.now();
+      if (now - (a.lastMood || 0) < 2000) return;
+      a.lastMood = now; a.mood = mood(m.m);
+      ws.serializeAttachment(a);
+      this.broadcast({ t: 'mood', id: a.id, name: a.name, m: a.mood });
+      return;
+    }
+    if (m.t === 'report') return this.report(ws, a, m);
     if (m.t === 'lantern') return this.lantern(ws, a, m);
     if (m.t === 'bottle') return this.throwBottle(ws, a, m);
     if (m.t === 'pick') return this.pickBottle(ws, a);
@@ -179,6 +197,7 @@ export class Park extends DurableObject {
       a.chatTimes.push(now);
       ws.serializeAttachment(a);
       const msg = { t: 'chat', id: a.id, name: a.name, text, ts: now };
+      if (a.mutedUntil > now) { ws.send(JSON.stringify(msg)); return; } // 被禁言：只有自己看得到
       const h = await this.loadHistory();
       h.push({ id: a.id, name: a.name, text, ts: now });
       while (h.length > HISTORY) h.shift();
@@ -225,6 +244,36 @@ export class Park extends DurableObject {
     this.addFlow(1);
   }
 
+  // ---- 檢舉：三個不同的人（不同 IP）檢舉同一位，就禁言 30 分鐘 ----
+  async loadMutes() {
+    if (!this.mutes) this.mutes = (await this.ctx.storage.get('mutes')) || {};
+    return this.mutes;
+  }
+  async report(ws, a, m) {
+    if (typeof m.id !== 'string' || m.id === a.id) return;
+    a.reportCount = (a.reportCount || 0) + 1;
+    ws.serializeAttachment(a);
+    if (a.reportCount > 10) return this.notice(ws, '檢舉次數太多了，先休息一下 💧');
+    for (const w of this.ctx.getWebSockets()) {
+      const t = w.deserializeAttachment();
+      if (t?.id !== m.id) continue;
+      t.reports = t.reports || [];
+      if (t.reports.includes(a.ip)) return this.notice(ws, '你已經檢舉過他了，謝謝你 🙏');
+      t.reports.push(a.ip);
+      const now = Date.now();
+      if (t.reports.length >= REPORTS_TO_MUTE && !(t.mutedUntil > now)) {
+        t.mutedUntil = now + MUTE_MS;
+        const mutes = await this.loadMutes();
+        for (const ip of Object.keys(mutes)) if (mutes[ip] < now) delete mutes[ip];
+        mutes[t.ip] = t.mutedUntil;
+        await this.ctx.storage.put('mutes', mutes);
+        this.broadcast({ t: 'muted', id: t.id });
+      }
+      w.serializeAttachment(t);
+      return this.notice(ws, `收到你對「${t.name}」的檢舉，謝謝你幫忙守護樂園 🙏 也可以點他的名字選「靜音」，馬上就看不到他說的話。`);
+    }
+  }
+
   notice(ws, text) { try { ws.send(JSON.stringify({ t: 'notice', text })); } catch { /* 已斷線 */ } }
 
   // ---- 放天燈：大家都看得到，30 分鐘後慢慢消失 ----
@@ -239,6 +288,7 @@ export class Park extends DurableObject {
     a.lastLantern = now;
     ws.serializeAttachment(a);
     const l = { id: a.id, name: a.name, text, x: Math.round(a.x), y: Math.round(a.y), ts: now };
+    if (a.mutedUntil > now) { ws.send(JSON.stringify({ t: 'lantern', l })); return; }
     const list = await this.recentLanterns();
     list.push(l);
     while (list.length > LANTERNS) list.shift();
@@ -259,6 +309,7 @@ export class Park extends DurableObject {
     if (now - (a.lastBottle || 0) < BOTTLE_GAP) return this.notice(ws, '河上已經有你的瓶子在漂了，過幾分鐘再丟吧 🍶');
     a.lastBottle = now;
     ws.serializeAttachment(a);
+    if (a.mutedUntil > now) { ws.send(JSON.stringify({ t: 'bottleSent' })); return; }
     const list = await this.loadBottles();
     list.push({ name: a.name, text, ts: now, picks: 0 });
     while (list.length > BOTTLES) list.shift();
@@ -372,5 +423,5 @@ export class Park extends DurableObject {
 }
 
 function publicPlayer(p) { // 不把 IP 傳給別人
-  return { id: p.id, name: p.name, x: p.x, y: p.y, facing: p.facing, moving: p.moving, title: !!p.title, pic: p.pic || null };
+  return { id: p.id, name: p.name, x: p.x, y: p.y, facing: p.facing, moving: p.moving, title: !!p.title, pic: p.mutedUntil > Date.now() ? null : p.pic || null, mood: p.mood ?? -1, style: p.style || null };
 }

@@ -13,6 +13,7 @@
 
   const SPEED = 220; // 每秒像素
   const BUBBLE_MS = 6000;
+  const MOODS = ['☀️', '🌤️', '☁️', '🌧️', '⛈️'];
 
   let dpr = 1, vw = 0, vh = 0;
   function resize() {
@@ -93,7 +94,32 @@
     try { localStorage.removeItem('droplet:pic'); } catch { /* 忽略 */ }
     picUI();
   });
-  const lookOf = (name) => (pic ? { ...Avatar.makeLook(name), pic } : Avatar.makeLook(name));
+  // ===== 裝扮：配件和顏色 =====
+  let style = null;
+  try { style = JSON.parse(storage.get('droplet:style') || 'null'); } catch { style = null; }
+  const styleAcc = document.getElementById('styleAcc'), styleHue = document.getElementById('styleHue');
+  if (style && Avatar.STYLE_ACCS.includes(style.acc)) { styleAcc.value = style.acc; styleHue.value = style.hue; } else style = null;
+  function syncStyle() {
+    if (!styleAcc.value) { // 依代號：顏色滑桿跟著代號走
+      style = null;
+      styleHue.value = Avatar.makeLook(nameInput.value || '小水滴').hue;
+      try { localStorage.removeItem('droplet:style'); } catch { /* 忽略 */ }
+      return;
+    }
+    style = { acc: styleAcc.value, hue: Number(styleHue.value) };
+    storage.set('droplet:style', JSON.stringify(style));
+  }
+  styleAcc.addEventListener('change', syncStyle);
+  styleHue.addEventListener('input', () => {
+    if (!styleAcc.value) styleAcc.value = Avatar.makeLook(nameInput.value || '小水滴').accessory; // 動了顏色就改成自己選
+    syncStyle();
+  });
+  nameInput.addEventListener('input', () => { if (!style) styleHue.value = Avatar.makeLook(nameInput.value || '小水滴').hue; });
+  if (!style) styleHue.value = Avatar.makeLook(nameInput.value || '小水滴').hue;
+  const lookOf = (name) => {
+    const look = Avatar.styled(Avatar.makeLook(name), style);
+    return pic ? { ...look, pic } : look;
+  };
 
   let previewT = 0;
   function drawPreview() {
@@ -115,6 +141,9 @@
     storage.set('droplet:name', name);
     me = makePlayer('me', name, World.SPAWN.x + (Math.random() - 0.5) * 50, World.SPAWN.y + (Math.random() - 0.5) * 60);
     me.look = lookOf(name);
+    me.style = style;
+    const savedMood = Number(storage.get('droplet:mood'));
+    me.mood = Number.isInteger(savedMood) && savedMood >= 0 && savedMood < MOODS.length && storage.get('droplet:mood') !== null ? savedMood : -1;
     players.set(me.id, me);
     meEl.textContent = `💧 ${name}`;
     joinEl.hidden = true;
@@ -260,7 +289,9 @@
     const tw = ctx.measureText(tag[0]).width + 8;
     ctx.font = `14px ${FONT}`;
     const nw = ctx.measureText(p.name).width;
-    const w = nw + tw + 18;
+    const mood = Number.isInteger(p.mood) && p.mood >= 0 ? MOODS[p.mood] : null;
+    const mw = mood ? 20 : 0;
+    const w = nw + tw + 18 + mw;
     const x0 = p.x - w / 2;
     pixelBox(x0, y - 11, w, 22, p.visitor ? '#d6f0ff' : p.npc ? 'rgba(232,245,224,.95)' : 'rgba(255,253,247,.95)', INK);
     ctx.fillStyle = tag[1];
@@ -271,6 +302,7 @@
     ctx.font = `14px ${FONT}`;
     ctx.fillStyle = INK;
     ctx.fillText(p.name, x0 + 5 + tw + 4 + nw / 2, y + 1);
+    if (mood) { ctx.font = `13px ${FONT}`; ctx.fillText(mood, x0 + w - 13, y + 1); }
     if (p.title) { // 完成任務冊的稱號
       ctx.font = `11px ${FONT}`;
       const rw = ctx.measureText('🌊 洋流守護者').width + 12;
@@ -399,5 +431,5 @@
   requestAnimationFrame(loop);
 
   // 給之後的多人版使用
-  window.Game = { players, makePlayer, say, extraDrawables, overlays, beforeFrame, textOverlays, FONT, bctx, get me() { return me; }, cam };
+  window.Game = { players, makePlayer, say, extraDrawables, overlays, beforeFrame, textOverlays, FONT, MOODS, bctx, get me() { return me; }, cam };
 })();
