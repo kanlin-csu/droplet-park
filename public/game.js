@@ -91,7 +91,7 @@
   // ===== 操作 =====
   const keys = new Set();
   window.addEventListener('keydown', (e) => {
-    if (document.activeElement === chatInput || document.activeElement === nameInput) return;
+    if (['INPUT', 'TEXTAREA'].includes(document.activeElement && document.activeElement.tagName)) return;
     if (e.key === 'Enter' && me) { chatInput.focus(); e.preventDefault(); return; }
     keys.add(e.key.toLowerCase());
     if (me) { me.tx = me.ty = null; }

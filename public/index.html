@@ -69,11 +69,28 @@
     </div>
   </div>
 
+  <!-- 營火邊的 AI 陪伴者 -->
+  <button id="talkBtn" type="button" hidden>🔥 跟燈燈說說話</button>
+  <div id="aiPanel" class="overlay" hidden>
+    <div class="card ai-card">
+      <h2>🔥 燈燈・AI 陪伴</h2>
+      <p class="hint ai-note">燈燈是 AI，不是真人，也不是沈伯洋。只有你看得到這段對話，伺服器不會保存。不要留下電話、地址等個人資料。</p>
+      <div id="aiLog" aria-live="polite"></div>
+      <form id="aiForm" autocomplete="off">
+        <input id="aiInput" maxlength="120" placeholder="想說什麼都可以…">
+        <button type="submit">說</button>
+      </form>
+      <p class="hint ai-help">很難受的時候：1925 安心專線（24 小時）・1995 生命線・緊急 119</p>
+      <button id="aiClose" type="button">先這樣</button>
+    </div>
+  </div>
+
   <script src="avatar.js"></script>
   <script src="world.js"></script>
   <script src="game.js"></script>
   <script src="quotes.js"></script>
   <script src="net.js"></script>
   <script src="interact.js"></script>
+  <script src="guardian.js"></script>
 </body>
 </html>
