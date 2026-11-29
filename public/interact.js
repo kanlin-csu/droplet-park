@@ -131,7 +131,8 @@
     const e = EMOTES[m.kind];
     if (!e) return;
     const actor = mine ? Game.me : Game.players.get(m.id);
-    const target = m.target ? Game.players.get(m.target) : null;
+    // 被做動作的是自己時，伺服器給的是 serverId，本機玩家則存在 'me'
+    const target = !m.target ? null : (Game.me && m.target === Game.me.serverId ? Game.me : Game.players.get(m.target));
     if (!actor) return;
     Game.say(actor, e.say);
     const now = performance.now();
