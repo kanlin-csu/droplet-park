@@ -50,7 +50,7 @@
         <input id="nameInput" maxlength="12" placeholder="輸入你的代號" required>
         <button type="submit">走進樂園</button>
       </form>
-      <p class="hint">同一個代號，永遠是同一滴小水滴。</p>
+      <p class="hint">同一個代號，永遠是同一滴小水滴。 <button id="helpJoin" type="button" class="linkish">❓ 怎麼玩</button></p>
       <p class="hint">聊天內容大家都看得到，請不要留下電話、地址等個人資料。</p>
     </div>
   </div>
@@ -65,6 +65,7 @@
       <button id="moodBtn" type="button" title="今天的心情天氣">🌤️<span class="lbl"> 心情</span></button>
       <button id="lanternBtn" type="button" title="放天燈">🏮<span class="lbl"> 放天燈</span></button>
       <span id="flow" title="今天大家的抱抱、天燈、漂流瓶，匯成的洋流">💧<span class="lbl"> 今日洋流</span> <b id="flowN">0</b></span>
+      <button id="helpBtn" type="button" title="操作教學">❓<span class="lbl"> 怎麼玩</span></button>
       <button id="soundBtn" type="button">🔇</button>
       <span class="help">方向鍵 / WASD 移動，或點地面走過去</span>
     </div>
@@ -172,6 +173,49 @@
     </div>
   </div>
 
+  <!-- 操作教學 -->
+  <div id="helpModal" class="overlay" hidden>
+    <div class="card help-card">
+      <h2>❓ 怎麼玩小水滴樂園</h2>
+      <h3>🚶 走路</h3>
+      <ul>
+        <li><b>手機</b>：點地面，小水滴會走過去；或用左下角的搖桿。</li>
+        <li><b>電腦</b>：方向鍵或 WASD，也可以點地面。</li>
+        <li><b>小地圖</b>（右邊）：點一下放大，再點地點就能直接搭洋流過去。</li>
+      </ul>
+      <h3>🔍 看更大範圍</h3>
+      <ul>
+        <li>手機兩指捏合縮放；電腦用滑鼠滾輪；或按右邊的 ＋／－。</li>
+      </ul>
+      <h3>💬 聊天與互動</h3>
+      <ul>
+        <li>下方輸入框打字按「說」，大家都看得到。電腦按 Enter 就能開始打字。</li>
+        <li>打 <b>@</b> 會跳出名單，可以提到某個人，他會收到通知。</li>
+        <li>走到別人旁邊按 <b>🤗 抱抱、✋ 拍拍、💗 比心、✨ 加油</b>，NPC 也會回應你。</li>
+        <li>點聊天紀錄裡的名字可以 @ 他、<b>靜音</b>或<b>檢舉</b>。</li>
+        <li>名牌前的標籤：<b>真人</b>是玩家、<b>NPC</b> 是散步的小水滴、<b>AI</b> 是燈燈、<b>致敬</b>是伯洋小水滴。</li>
+      </ul>
+      <h3>🔥 營火邊（大安森林公園）</h3>
+      <ul>
+        <li>走近燈燈會出現「跟燈燈說說話」，它是 AI 陪伴者，只有你看得到對話。</li>
+        <li>「🌬️ 呼吸一下」帶你做三輪慢慢的呼吸。</li>
+        <li>三個以上真人一起坐在營火邊，火會變大、飄出音符。</li>
+      </ul>
+      <h3>✨ 可以做的事</h3>
+      <ul>
+        <li><b>📜 寶箱</b>：地圖上發光的寶箱，走過去打開會得到一句金句（附出處）。</li>
+        <li><b>📖 任務冊</b>：台北集章、找寶箱、安慰三滴小水滴、跟燈燈說話、在營火邊坐一分鐘，全做完有驚喜。</li>
+        <li><b>🏮 放天燈</b>：寫一句心願，天燈會從你站的地方飛上天。</li>
+        <li><b>🍶 漂流瓶</b>：走到河邊，丟一段話給陌生人，或撈別人的瓶子。</li>
+        <li><b>🌤️ 心情</b>：選今天的心情，會顯示在名牌旁。</li>
+        <li><b>🎨 裝扮</b>：進場畫面可以選配件、顏色，或上傳自己的圖片。</li>
+        <li>還有隱藏彩蛋，到處走走看吧。</li>
+      </ul>
+      <p class="hint">很難受的時候：1925 安心專線（24 小時）・1995 生命線・緊急 119</p>
+      <button id="helpClose" type="button">知道了</button>
+    </div>
+  </div>
+
   <!-- 任務冊 -->
   <div id="questModal" class="overlay" hidden>
     <div class="card quest-card">
@@ -200,6 +244,7 @@
   <script src="wishes.js"></script>
   <script src="airport.js"></script>
   <script src="mood.js"></script>
+  <script src="help.js"></script>
   <script src="quests.js"></script>
   <script src="minimap.js"></script>
 </body>
