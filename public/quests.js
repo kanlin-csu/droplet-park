@@ -118,7 +118,7 @@
 
   let lastFrame = 0, lastSave = 0;
   Game.beforeFrame.push((t, now) => {
-    const dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 0;
+    const dt = lastFrame ? Math.min(2, (now - lastFrame) / 1000) : 0; // 用真實經過的時間，慢的裝置也公平
     lastFrame = now;
     const me = Game.me;
     if (!me) return;
@@ -131,7 +131,7 @@
         check();
       }
     }
-    if (st.fireSec < 60 && Math.hypot(me.x - World.CAMPFIRE.x, me.y - World.CAMPFIRE.y) < 230) {
+    if (st.fireSec < 60 && ((me.x - World.CAMPFIRE.x) / 190) ** 2 + ((me.y - World.CAMPFIRE.y) / 140) ** 2 < 1) { // 營火廣場（長凳圍起來的範圍）
       st.fireSec += dt;
       if (now - lastSave > 3000 || st.fireSec >= 60) { lastSave = now; save(); }
       if (st.fireSec >= 60) check();
