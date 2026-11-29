@@ -16,7 +16,7 @@
   const MOODS = ['☀️', '🌤️', '☁️', '🌧️', '⛈️'];
 
   // vw、vh 是畫面上看得到的「世界」大小；縮小（zoom < 1）就看得到更大的範圍
-  const ZOOM_MIN = 0.5, ZOOM_MAX = 1.25;
+  const ZOOM_MIN = 0.32, ZOOM_MAX = 1.25; // 最遠看得到原本約 10 倍的範圍
   let dpr = 1, vw = 0, vh = 0, sw = 0, sh = 0;
   let zoom = (() => {
     let z = NaN;
@@ -465,7 +465,7 @@
       }
     }
     const nowMs = performance.now();
-    for (const p of players.values()) drawLabel(p, nowMs);
+    for (const p of players.values()) if (zoom >= 0.45 || !p.npc || p.ai) drawLabel(p, nowMs); // 拉很遠時，散步 NPC 的名牌先收起來，畫面才不會擠
     for (const fn of textOverlays) fn(ctx, nowMs, visible);
 
     requestAnimationFrame(loop);
