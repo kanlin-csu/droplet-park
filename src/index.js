@@ -57,14 +57,74 @@ const NPC_PERSONA = {
 };
 const FALLBACK = [
   '燈燈在這裡聽你說。難過是因為你很在乎，這份在乎很珍貴 🔥',
+  '嗯，我在聽。想多說一點嗎？',
+  '火還在燒，我也還在。你慢慢說。',
+  '你今天能來這裡，已經很棒了。',
   '謝謝你願意說出來。今天先對自己好一點，好嗎？',
   '先在營火邊坐一下吧，不用急著好起來 🌙',
   '你的付出不會白費，我們都看到了。慢慢來就好 💧',
 ];
 const CRISIS_REPLY = '聽到你這麼說，燈燈很擔心你。你願意的話，現在就打個電話，跟專人聊聊好嗎？';
-const NPC_FALLBACK = ['謝謝你跟我說這些，我在這裡聽 💧', '今天辛苦了，慢慢來就好', '先深呼吸一下，我們一起待一會兒'];
+const NPC_FALLBACK = ['謝謝你跟我說這些，我在這裡聽 💧', '今天辛苦了，慢慢來就好', '先深呼吸一下，我們一起待一會兒', '嗯嗯，然後呢？我想多聽一點', '有你來陪我聊天，我好開心'];
 const NPC_CRISIS = '聽到你這麼說，我很擔心你。你願意的話，現在就打個電話，跟專人聊聊好嗎？';
-const askTidy = (s) => cut(String(s ?? '').replace(/\s+/g, ' '), 220);
+const askTidy = (s) => cut(String(s ?? '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/\s+/g, ' '), 220);
+// 不同模型回傳的格式不一樣，都試著拿出文字
+function aiText(r) {
+  if (!r) return '';
+  if (typeof r === 'string') return r;
+  if (typeof r.response === 'string') return r.response;
+  if (r.response && typeof r.response.content === 'string') return r.response.content;
+  const c = r.choices?.[0];
+  if (typeof c?.message?.content === 'string') return c.message.content;
+  if (typeof c?.text === 'string') return c.text;
+  if (typeof r.result?.response === 'string') return r.result.response;
+  return '';
+}
+// 主要模型失敗時改用的模型（都不用另外同意授權）
+const AI_BACKUP = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+// AI 用不了的時候：依對方說的內容挑一句，避免一直重複同一句
+const TOPICS = [
+  [['沒回', '不理', '在嗎', '在不在', '有人嗎', '回應'], [
+    '我在、我在！剛剛反應慢了一點，對不起。你說的我都有在聽 💧',
+    '我在這裡喔，沒有走開。你想從哪裡開始說都可以。',
+    '抱歉讓你等了。我還在，慢慢說，我陪你。']],
+  [['難過', '傷心', '哭', '心痛', '失望', '沮喪', '低落'], [
+    '想哭就哭吧，眼淚是因為你很在乎。我在旁邊陪你。',
+    '這份難過很真實，不用急著把它收起來。',
+    '失望的感覺很重，謝謝你願意放在這裡，我們一起捧著它。']],
+  [['難', '累', '辛苦', '撐', '好煩', '壓力'], [
+    '真的很不容易，你已經撐了好久。今天就先允許自己累一下吧。',
+    '人生有時候就是這麼難。你不用一個人扛，坐下來歇一會兒。',
+    '累的時候，什麼都不做也沒關係。休息不是放棄。',
+    '能說出「好難」，就代表你一直很努力。先喝口水，我們慢慢來。']],
+  [['氣', '不甘', '不公平', '生氣', '憤怒', '可惡'], [
+    '會生氣很正常，那是因為你認真相信過。先讓這股氣有地方放。',
+    '不甘心的感覺好難受。走一走、喊一喊都可以，別悶在心裡。',
+    '你的憤怒我聽到了。等氣稍微消一點，我們再看看接下來想做什麼。']],
+  [['孤單', '一個人', '寂寞', '沒人', '沒有人'], [
+    '你不是一個人喔。這裡每一滴小水滴，都跟你有一樣的心情。',
+    '孤單的時候來營火邊坐坐吧，火光會一直在。',
+    '雖然隔著螢幕，但我真的在這裡陪你。']],
+  [['選', '輸', '落選', '票', '結果', '開票'], [
+    '結果很難接受，但你投下的那一票、付出的那些時間，都是真的。',
+    '輸了選舉，不代表你相信的事情錯了。',
+    '一起努力過的人都還在。休息夠了，我們再一起走。']],
+  [['謝謝', '感謝', '謝啦'], [
+    '也謝謝你來這裡。你願意說出來，就很勇敢了 💧',
+    '不客氣！想來的時候隨時來，我都在。']],
+  [['嗨', '你好', '哈囉', 'hello', 'hi'], [
+    '嗨！很高興你來。今天過得怎麼樣？',
+    '你好呀，先坐下來烤烤火吧。想聊什麼都可以。']],
+];
+function fallbackReply(text, history, generic) {
+  const said = new Set(history.filter((h) => h.role === 'assistant').map((h) => h.content));
+  const low = text.toLowerCase();
+  const hit = TOPICS.find(([keys]) => keys.some((k) => low.includes(k)));
+  let pool = (hit ? hit[1] : generic).filter((t) => !said.has(t));
+  if (!pool.length) pool = [...generic, ...TOPICS.flatMap((t) => t[1])].filter((t) => !said.has(t));
+  if (!pool.length) pool = generic;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
 
 // ===== 放天燈、漂流瓶、今日洋流 =====
 const WISH_MAX = 30, LANTERN_KEEP = 30 * 60 * 1000, LANTERNS = 40, LANTERN_GAP = 3 * 60 * 1000;
@@ -88,6 +148,10 @@ const num = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) :
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/ai') { // 查 AI 狀態：今天用了幾次、最近一次錯誤（不含任何對話內容）
+      const stub = env.PARK.get(env.PARK.idFromName('main'));
+      return stub.fetch(new Request(new URL('/ai-status', url), { headers: { 'X-Status': '1' } }));
+    }
     if (url.pathname === '/ws') {
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('需要 WebSocket', { status: 426 });
       // 只接受從本站網頁來的連線
@@ -112,6 +176,16 @@ export class Park extends DurableObject {
   }
 
   async fetch(request) {
+    if (new URL(request.url).pathname === '/ai-status') {
+      const day = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+      const u = (await this.ctx.storage.get('aiUsage')) || {};
+      const body = {
+        binding: !!this.env.AI, model: this.env.AI_MODEL || AI_MODEL, backup: AI_BACKUP,
+        today: u.day === day ? u.n : 0, cap: Number(this.env.AI_DAILY_CAP) || AI_DAILY_CAP,
+        last: this.aiStatus || null, lastError: (await this.ctx.storage.get('aiLastErr')) || null,
+      };
+      return new Response(JSON.stringify(body, null, 2), { headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+    }
     const sockets = this.ctx.getWebSockets();
     if (sockets.length >= MAX_PLAYERS) {
       return new Response('樂園滿了，稍後再來', { status: 503 });
@@ -451,24 +525,39 @@ export class Park extends DurableObject {
     ws.serializeAttachment(a);
 
     let reply = null;
-    if (this.env.AI && (await this.useQuota(now))) {
-      const history = (Array.isArray(m.history) ? m.history : []).slice(-6)
-        .map((h) => ({ role: h?.r === 'a' ? 'assistant' : 'user', content: cut(h?.c, 220) }))
-        .filter((h) => h.content);
-      try {
-        const r = await this.env.AI.run(this.env.AI_MODEL || AI_MODEL, {
-          messages: [{ role: 'system', content: npc ? `你是「${npc[0]}」，小水滴樂園裡的${npc[1]}。來的人多半因為支持的候選人落選而難過。\n${RULES}` : SYSTEM_PROMPT }, ...history, { role: 'user', content: text }],
-          max_tokens: 200,
-        });
-        reply = askTidy(r?.response);
-        // 保險：AI 如果自稱是真人，就不用這句
-        if (/我(就)?是.{0,3}(沈伯洋|伯洋|puma)/i.test(reply)) reply = null;
-      } catch (e) {
-        console.log('AI 失敗', e?.message);
+    const history = (Array.isArray(m.history) ? m.history : []).slice(-10)
+      .map((h) => ({ role: h?.r === 'a' ? 'assistant' : 'user', content: cut(h?.c, 220) }))
+      .filter((h) => h.content);
+    // 模型要求 user / assistant 輪流：把連續同一方的訊息併起來，第一則要是 user
+    const turns = [];
+    for (const h of [...history, { role: 'user', content: text }]) {
+      const last = turns[turns.length - 1];
+      if (last && last.role === h.role) last.content += '\n' + h.content;
+      else if (turns.length || h.role === 'user') turns.push({ ...h });
+    }
+    let status = { at: now, ok: false };
+    if (!this.env.AI) status.err = '沒有 AI binding';
+    else if (!(await this.useQuota(now))) status.err = '今天的 AI 額度用完了';
+    else {
+      const system = npc ? `你是「${npc[0]}」，小水滴樂園裡的${npc[1]}。來的人多半因為支持的候選人落選而難過。\n${RULES}` : SYSTEM_PROMPT;
+      for (const model of [...new Set([this.env.AI_MODEL || AI_MODEL, AI_BACKUP])]) {
+        try {
+          const r = await this.env.AI.run(model, { messages: [{ role: 'system', content: system }, ...turns], max_tokens: 220 });
+          reply = askTidy(aiText(r));
+          // 保險：AI 如果自稱是真人，就不用這句
+          if (/我(就)?是.{0,3}(沈伯洋|伯洋|puma)/i.test(reply)) reply = null;
+          if (reply) { status = { at: now, ok: true, model }; break; }
+          status = { at: now, ok: false, model, err: `沒有拿到文字：${cut(JSON.stringify(r), 160)}` };
+        } catch (e) {
+          status = { at: now, ok: false, model, err: cut(e?.message || String(e), 200) };
+          console.log('AI 失敗', model, e?.message);
+        }
       }
     }
+    this.aiStatus = status;
+    if (!status.ok) this.ctx.storage.put('aiLastErr', status);
     const ai = !!reply;
-    if (!reply) { const pool = npc ? NPC_FALLBACK : FALLBACK; reply = crisis ? crisisReply : pool[Math.floor(Math.random() * pool.length)]; }
+    if (!reply) reply = crisis ? crisisReply : fallbackReply(text, history, npc ? NPC_FALLBACK : FALLBACK);
     ws.send(JSON.stringify({ t: 'answer', rid, text: clean(reply), ai, hotline }));
   }
 
