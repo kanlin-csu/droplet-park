@@ -168,6 +168,13 @@
         ctx.moveTo(0, -24 * s); ctx.lineTo(9 * s, -30 * s); ctx.lineTo(9 * s, -18 * s); ctx.closePath();
         ctx.fill(); ctx.stroke();
         break;
+      case 'glasses':
+        ctx.strokeStyle = '#1d2b33'; ctx.lineWidth = 2 * s;
+        for (const side of [-1, 1]) {
+          ctx.beginPath(); ctx.arc(side * 7 * s, 8 * s, 5.5 * s, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.beginPath(); ctx.moveTo(-1.5 * s, 8 * s); ctx.lineTo(1.5 * s, 8 * s); ctx.stroke();
+        break;
       case 'headphones':
         ctx.strokeStyle = '#37474f'; ctx.lineWidth = 3 * s;
         ctx.beginPath(); ctx.arc(0, 0, 21 * s, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();

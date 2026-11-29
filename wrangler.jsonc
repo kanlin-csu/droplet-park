@@ -1,6 +1,12 @@
 {
-  // Cloudflare Workers 設定：目前只放靜態網頁，第 2 步會加上即時連線
+  // Cloudflare Workers 設定：靜態網頁 + 一個共用樂園房間（Durable Object）
   "name": "droplet-park",
+  "main": "src/index.js",
   "compatibility_date": "2025-10-01",
-  "assets": { "directory": "./public" }
+  "assets": { "directory": "./public", "binding": "ASSETS" },
+  "durable_objects": {
+    "bindings": [{ "name": "PARK", "class_name": "Park" }]
+  },
+  // 免費版需要使用 SQLite 型的 Durable Object
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Park"] }]
 }

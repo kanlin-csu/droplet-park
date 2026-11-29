@@ -59,13 +59,13 @@
     const name = nameInput.value.trim().slice(0, 12);
     if (!name) return;
     storage.set('droplet:name', name);
-    me = makePlayer('me', name, World.SPAWN.x, World.SPAWN.y);
+    me = makePlayer('me', name, World.SPAWN.x + (Math.random() - 0.5) * 50, World.SPAWN.y + (Math.random() - 0.5) * 60);
     players.set(me.id, me);
     meEl.textContent = `💧 ${name}`;
     joinEl.hidden = true;
     joinEl.style.display = 'none';
     hud.hidden = false;
-    say(me, '大家好，我來了 💧');
+    Net.connect(me);
   });
 
   // ===== 聊天泡泡 =====
@@ -77,7 +77,7 @@
     e.preventDefault();
     const text = chatInput.value.trim();
     if (!text || !me) return;
-    say(me, text.slice(0, 80));
+    if (!Net.chat(text.slice(0, 80))) say(me, text.slice(0, 80));
     chatInput.value = '';
     chatInput.blur();
   });
@@ -112,6 +112,14 @@
   }
 
   function step(p, dt) {
+    if (p.remote) {
+      // 其他人：平滑追上伺服器傳來的位置
+      const dx = p.rx - p.x, dy = p.ry - p.y, d = Math.hypot(dx, dy);
+      if (d > 400) { p.x = p.rx; p.y = p.ry; }
+      else { const k = Math.min(1, dt * 10); p.x += dx * k; p.y += dy * k; }
+      p.moving = p.remoteMoving || d > 2;
+      return;
+    }
     let [dx, dy] = p === me ? inputDir() : [0, 0];
     if (!dx && !dy && p.tx != null) {
       const ddx = p.tx - p.x, ddy = p.ty - p.y;
@@ -198,6 +206,7 @@
     const t = now / 1000;
 
     for (const p of players.values()) step(p, dt);
+    if (me && window.Net) Net.tick(now);
     updateCam();
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
