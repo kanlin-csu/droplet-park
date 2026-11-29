@@ -164,4 +164,7 @@ button:active { transform: translate(3px, 3px); box-shadow: none; }
   #chatLog { top: 96px; bottom: auto; }
   #topbar { gap: 8px; }
   #me, #online, #chestCount { font-size: 12px; padding: 4px 8px; }
+/* 平板、橫向手機也有搖桿：聊天紀錄移到上方，避免跟搖桿重疊 */
+@media (pointer: coarse) {
+  #chatLog { top: 96px; bottom: auto; max-height: 22vh; }
 }

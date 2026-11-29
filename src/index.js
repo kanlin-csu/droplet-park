@@ -5,7 +5,7 @@ const MAX_PLAYERS = 300;
 const NAME_MAX = 12;
 const CHAT_MAX = 80;
 const HISTORY = 40;
-const WORLD = { W: 2400, H: 1600 };
+const WORLD = { W: 3000, H: 2000 }; // 要跟 public/world.js 的地圖大小一致
 // 伯洋小水滴多久出現一次（毫秒）
 const VISIT_MIN = 3 * 60 * 1000, VISIT_MAX = 8 * 60 * 1000;
 const QUOTE_COUNT = 19; // 對應 public/quotes.js 的語錄數量
