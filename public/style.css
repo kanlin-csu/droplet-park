@@ -161,13 +161,13 @@ button:active { transform: translate(3px, 3px); box-shadow: none; }
   #stick { bottom: 130px; }
 }
 @media (max-width: 520px) {
-  #chatLog { top: 96px; bottom: auto; }
+  #chatLog { top: calc(var(--topH, 88px) + 8px); bottom: auto; }
   #topbar { gap: 8px; }
   #me, #online, #chestCount { font-size: 12px; padding: 4px 8px; }
 }
 /* 平板、橫向手機也有搖桿：聊天紀錄移到上方，避免跟搖桿重疊 */
 @media (pointer: coarse) {
-  #chatLog { top: 96px; bottom: auto; max-height: 22vh; }
+  #chatLog { top: calc(var(--topH, 88px) + 8px); bottom: auto; max-height: 22vh; }
 }
 
 /* ===== 名字選單（@ 或靜音） ===== */
@@ -319,3 +319,44 @@ button.linkish { background: none; border: 0; box-shadow: none; padding: 0 2px; 
 #chatToggle.unread { background: #ffd54f; }
 body.chat-off #chatLog { display: none; }
 @media (max-width: 520px) { #chatToggle { padding: 4px 8px; } }
+
+/* ===== 小委託、夥伴、地標留言 ===== */
+#errandBtn { font-size: 13px; padding: 6px 10px; background: #c5e1a5; color: var(--ink); pointer-events: auto; }
+@media (max-width: 520px) { #errandBtn { padding: 4px 8px; } #errandBtn .lbl { display: none; } }
+#errandPanel[hidden], #errandNow[hidden], #errandOffer[hidden], #noteBtn[hidden], #notePanel[hidden] { display: none; }
+#errandNow {
+  position: absolute; left: 50%; top: 64px; transform: translateX(-50%); z-index: 4; pointer-events: auto;
+  background: #fff8d6; color: var(--ink); font-size: 14px; padding: 5px 12px; max-width: calc(100% - 32px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+@media (max-width: 520px) { #errandNow { top: auto; bottom: 300px; left: 16px; transform: none; max-width: calc(100% - 80px); font-size: 13px; } }
+#errandOffer {
+  position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 6; width: min(420px, calc(100% - 32px));
+  background: var(--card); border: 3px solid var(--ink); box-shadow: 4px 4px 0 rgba(18,50,63,.85); padding: 10px 12px; pointer-events: auto;
+}
+#errandOffer p { margin: 0 0 8px; font-size: 15px; line-height: 1.5; }
+#errandOffer div { display: flex; gap: 8px; justify-content: flex-end; }
+#errandOffer button { font-size: 14px; padding: 6px 12px; }
+#eoNo { background: #fff; color: var(--ink); }
+.er-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.er-list li { border: 2px solid var(--ink); padding: 6px 10px; background: #fffaf0; display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center; }
+.er-list li > span { grid-column: 1 / -1; font-size: 13px; color: var(--muted); line-height: 1.5; }
+.er-list li .pol { color: #1e5f7a; background: #eef7fb; padding: 4px 6px; font-size: 12px; }
+.er-list li .pol a { color: #1e5f7a; }
+.er-list li.done { background: #e3f6d8; }
+.er-list li.on { background: #fff3c4; }
+.er-list li button { font-size: 13px; padding: 4px 10px; }
+.er-list .ok { color: #2e7d32; font-size: 13px; }
+.errand-card details { margin-top: 12px; }
+.errand-card summary { cursor: pointer; font-size: 16px; margin-bottom: 6px; }
+#palRow { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+#palRow button { font-size: 14px; padding: 5px 10px; background: #b3e5fc; color: var(--ink); }
+#palName { width: 7em; font-size: 14px; padding: 4px 6px; }
+#noteBtn {
+  position: absolute; left: 50%; bottom: 200px; transform: translateX(-50%); z-index: 5;
+  background: #fff3c4; color: var(--ink); font-size: 15px; padding: 6px 14px; bottom: 250px;
+}
+#noteList { list-style: none; padding: 0; margin: 0; max-height: 40vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
+#noteList li { border: 2px dashed var(--ink); background: #fffdf4; padding: 6px 10px; text-align: left; }
+#noteList li.hint { border: 0; background: none; text-align: center; }
+#noteList p { margin: 0 0 2px; font-size: 15px; line-height: 1.5; word-break: break-word; }
+#noteList span { font-size: 12px; color: var(--muted); }
