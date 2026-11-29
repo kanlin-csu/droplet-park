@@ -66,6 +66,9 @@
     joinEl.style.display = 'none';
     hud.hidden = false;
     Net.connect(me);
+    const tip = document.getElementById('tip');
+    setTimeout(() => tip.classList.add('hide'), 5000);
+    setTimeout(() => tip.remove(), 6000);
   });
 
   // ===== 聊天泡泡 =====
@@ -102,8 +105,34 @@
   });
   let tapMark = null;
 
+  // 手機搖桿
+  const stick = document.getElementById('stick');
+  const knob = document.getElementById('knob');
+  const joy = { x: 0, y: 0, id: null };
+  function moveKnob(e) {
+    const r = stick.getBoundingClientRect();
+    let x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2);
+    const max = r.width / 2 - 10, d = Math.hypot(x, y);
+    if (d > max) { x = (x / d) * max; y = (y / d) * max; }
+    knob.style.transform = `translate(${x}px, ${y}px)`;
+    joy.x = d > 8 ? x / max : 0; joy.y = d > 8 ? y / max : 0;
+  }
+  stick.addEventListener('pointerdown', (e) => {
+    joy.id = e.pointerId; stick.setPointerCapture(e.pointerId);
+    chatInput.blur();
+    if (me) me.tx = me.ty = null;
+    moveKnob(e);
+  });
+  stick.addEventListener('pointermove', (e) => { if (e.pointerId === joy.id) moveKnob(e); });
+  const release = (e) => {
+    if (e.pointerId !== joy.id) return;
+    joy.id = null; joy.x = joy.y = 0; knob.style.transform = '';
+  };
+  stick.addEventListener('pointerup', release);
+  stick.addEventListener('pointercancel', release);
+
   function inputDir() {
-    let dx = 0, dy = 0;
+    let dx = joy.x, dy = joy.y;
     if (keys.has('arrowleft') || keys.has('a')) dx -= 1;
     if (keys.has('arrowright') || keys.has('d')) dx += 1;
     if (keys.has('arrowup') || keys.has('w')) dy -= 1;
