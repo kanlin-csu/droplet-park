@@ -76,6 +76,39 @@
     ctx.globalAlpha = 1;
   });
 
+  // ---- 碰到伯洋小水滴：洋流漣漪＋水滴＋愛心（每次出現只觸發一次） ----
+  const ripples = [];
+  let touchedVisit = null;
+  Game.beforeFrame.push((t, now) => {
+    const me = Game.me, v = Game.players.get('boyang');
+    if (!me || !v) { if (!v) touchedVisit = null; return; }
+    if (touchedVisit === v || Math.hypot(me.x - v.x, me.y - v.y) > 55) return;
+    touchedVisit = v;
+    const cx = World.A((me.x + v.x) / 2), cy = World.A((me.y + v.y) / 2) - 8;
+    for (let i = 0; i < 4; i++) ripples.push({ x: cx, y: cy + 8, born: now + i * 260 });
+    burst(cx, cy - 20, 32, 40);
+    setTimeout(() => burst(cx, cy - 26, 24, 26), 350);
+    Game.say(v, '💧');
+    v.squishUntil = now + 1200; me.squishUntil = now + 1200;
+    show('🌊 你碰到了伯洋小水滴！一滴一滴，匯成洋流', 4500);
+  });
+  Game.overlays.push((ctx, t, now) => {
+    for (let i = ripples.length - 1; i >= 0; i--) {
+      const r = ripples[i], k = (now - r.born) / 1400;
+      if (k < 0) continue;
+      if (k >= 1) { ripples.splice(i, 1); continue; }
+      const rx = Math.round(6 + k * 40), ry = Math.round(3 + k * 16);
+      ctx.globalAlpha = 1 - k;
+      ctx.fillStyle = k < 0.5 ? '#4fc3f7' : '#b3e5fc';
+      for (let a = 0; a < 48; a++) {
+        const th = (a / 48) * Math.PI * 2;
+        ctx.fillRect(Math.round(r.x + Math.cos(th) * rx), Math.round(r.y + Math.sin(th) * ry), 1, 1);
+      }
+      if (k < 0.6) { const h = Avatar.icon('heart'); ctx.drawImage(h, r.x - 3, Math.round(r.y - 30 - k * 30)); }
+    }
+    ctx.globalAlpha = 1;
+  });
+
   // ---- 進度追蹤 ----
   window.addEventListener('droplet:comfort', (e) => {
     const id = e.detail && e.detail.id;
