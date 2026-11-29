@@ -15,6 +15,10 @@ const EMOTES = ['hug', 'pat', 'heart', 'cheer'];
 const BAD_WORDS = ['幹你娘', '操你媽', '去死', '三小', '智障', '腦殘', '白痴', '垃圾'];
 const clean = (s) => BAD_WORDS.reduce((t, w) => t.split(w).join('＊'.repeat([...w].length)), s);
 const cut = (s, n) => [...String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim()].slice(0, n).join('');
+// 保留名字：避免有人冒充沈伯洋本人、伯洋小水滴或樂園裡的散步小水滴
+const RESERVED = ['沈伯洋', '伯洋', 'puma', '粉絲致敬', '官方', '管理員', '暖暖', '阿浪', '小晴', '泡泡', '小樹'];
+const isReserved = (name) => RESERVED.some((w) => name.toLowerCase().includes(w));
+const MAX_PER_IP = 5;
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo);
 
 export default {
@@ -22,6 +26,13 @@ export default {
     const url = new URL(request.url);
     if (url.pathname === '/ws') {
       if (request.headers.get('Upgrade') !== 'websocket') return new Response('需要 WebSocket', { status: 426 });
+      // 只接受從本站網頁來的連線
+      const origin = request.headers.get('Origin');
+      if (origin) {
+        let ok = false;
+        try { ok = new URL(origin).host === url.host; } catch { /* 壞掉的 Origin */ }
+        if (!ok) return new Response('不接受其他網站的連線', { status: 403 });
+      }
       const stub = env.PARK.get(env.PARK.idFromName('main'));
       return stub.fetch(request);
     }
@@ -35,13 +46,19 @@ export class Park extends DurableObject {
     this.history = null;
   }
 
-  async fetch() {
-    if (this.ctx.getWebSockets().length >= MAX_PLAYERS) {
+  async fetch(request) {
+    const sockets = this.ctx.getWebSockets();
+    if (sockets.length >= MAX_PLAYERS) {
       return new Response('樂園滿了，稍後再來', { status: 503 });
     }
+    // 同一個 IP 最多 5 條連線，避免有人用程式灌爆免費額度
+    const ip = request.headers.get('CF-Connecting-IP') || 'local';
+    let same = 0;
+    for (const w of sockets) if (w.deserializeAttachment()?.ip === ip) same++;
+    if (same >= MAX_PER_IP) return new Response('連線太多了', { status: 429 });
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
-    pair[1].serializeAttachment({ id: null });
+    pair[1].serializeAttachment({ id: null, ip });
     return new Response(null, { status: 101, webSocket: pair[0] });
   }
 
@@ -76,14 +93,18 @@ export class Park extends DurableObject {
     const a = ws.deserializeAttachment() || {};
 
     if (m.t === 'join' && !a.id) {
-      const name = clean(cut(m.name, NAME_MAX)) || '小水滴';
+      let name = clean(cut(m.name, NAME_MAX)) || '小水滴';
+      let renamed = false;
+      if (isReserved(name)) { name = '小水滴' + Math.floor(100 + Math.random() * 900); renamed = true; }
       const p = {
-        id: crypto.randomUUID().slice(0, 8), name,
+        id: crypto.randomUUID().slice(0, 8), name, ip: a.ip,
         x: num(m.x, 0, WORLD.W), y: num(m.y, 0, WORLD.H), facing: 1, moving: false,
         chatTimes: [],
       };
       ws.serializeAttachment(p);
-      ws.send(JSON.stringify({ t: 'welcome', id: p.id, players: this.players().filter((q) => q.id !== p.id), history: await this.loadHistory() }));
+      ws.send(JSON.stringify({ t: 'welcome', id: p.id, name: p.name, players: this.players().filter((q) => q.id !== p.id), history: await this.loadHistory() }));
+      // 通知要在 welcome 之後送，不然會被清空聊天紀錄時一起清掉
+      if (renamed) ws.send(JSON.stringify({ t: 'notice', text: `這個代號是保留的，先幫你取名「${name}」，換個代號重新進來也可以 💧` }));
       this.broadcast({ t: 'join', player: publicPlayer(p) }, ws);
       if (!(await this.ctx.storage.getAlarm())) await this.scheduleVisit(60 * 1000);
       return;
@@ -115,7 +136,7 @@ export class Park extends DurableObject {
       ws.serializeAttachment(a);
       const msg = { t: 'chat', id: a.id, name: a.name, text, ts: now };
       const h = await this.loadHistory();
-      h.push({ name: a.name, text, ts: now });
+      h.push({ id: a.id, name: a.name, text, ts: now });
       while (h.length > HISTORY) h.shift();
       await this.ctx.storage.put('history', h);
       this.broadcast(msg);
@@ -165,12 +186,12 @@ export class Park extends DurableObject {
   leave(ws) {
     const a = ws.deserializeAttachment();
     if (a?.id) {
-      ws.serializeAttachment({ id: null });
+      ws.serializeAttachment({ id: null, ip: a.ip });
       this.broadcast({ t: 'leave', id: a.id }, ws);
     }
   }
 }
 
-function publicPlayer(p) {
+function publicPlayer(p) { // 不把 IP 傳給別人
   return { id: p.id, name: p.name, x: p.x, y: p.y, facing: p.facing, moving: p.moving };
 }

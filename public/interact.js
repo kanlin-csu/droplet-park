@@ -293,12 +293,42 @@
   }
   input.addEventListener('input', refreshSuggest);
   input.addEventListener('blur', () => setTimeout(() => { sug.hidden = true; }, 150));
-  // 點聊天紀錄裡的名字，就能 @ 他
+  // 點聊天紀錄裡的名字：可以 @ 他，或靜音他
+  // 靜音是依「這次連線的玩家 ID」，同名的人不會被一起靜音；重新整理後會重置
+  const muted = new Set();
+  const isMuted = (id) => !!id && muted.has(id);
+  const menu = $('nmMute').parentElement;
+  let menuName = null, menuId = null;
   $('chatLog').addEventListener('click', (e) => {
     const b = e.target.closest('.who');
-    if (!b || !Game.me || b.dataset.name === Game.me.name) return;
-    input.value = (input.value ? input.value.trimEnd() + ' ' : '') + '@' + b.dataset.name + ' ';
-    input.focus();
+    if (!b || !Game.me) return;
+    if (b.dataset.id ? b.dataset.id === Game.me.serverId : b.dataset.name === Game.me.name) return;
+    menuName = b.dataset.name;
+    menuId = b.dataset.id || null;
+    $('nmTitle').textContent = menuName;
+    $('nmMute').hidden = !menuId; // 沒有 ID 的舊紀錄只能 @
+    $('nmMute').textContent = isMuted(menuId) ? '🔈 取消靜音' : '🔇 靜音（看不到他說的話）';
+    const r = b.getBoundingClientRect();
+    menu.style.left = Math.min(r.left, innerWidth - 220) + 'px';
+    menu.style.top = Math.max(8, r.top - 96) + 'px';
+    menu.hidden = false;
+    e.stopPropagation();
+  });
+  document.addEventListener('click', (e) => { if (!menu.contains(e.target)) menu.hidden = true; });
+  $('nmMention').addEventListener('click', () => {
+    input.value = (input.value ? input.value.trimEnd() + ' ' : '') + '@' + menuName + ' ';
+    menu.hidden = true; input.focus();
+  });
+  $('nmMute').addEventListener('click', () => {
+    if (!menuId) return;
+    if (isMuted(menuId)) muted.delete(menuId); else muted.add(menuId);
+    for (const el of document.querySelectorAll('#chatLog .who')) {
+      if (el.dataset.id === menuId) el.parentElement.classList.toggle('muted', isMuted(menuId));
+    }
+    const p = Game.players.get(menuId);
+    if (p) p.bubble = null;
+    Net.system(isMuted(menuId) ? `已靜音 ${menuName}，只有你看不到他說的話` : `已取消靜音 ${menuName}`);
+    menu.hidden = true;
   });
 
   const toast = $('toast');
@@ -316,5 +346,5 @@
     }
   }
 
-  window.Interact = { onEmote, mentioned, NPCS };
+  window.Interact = { onEmote, mentioned, isMuted, NPCS };
 })();

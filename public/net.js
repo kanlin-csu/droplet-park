@@ -45,9 +45,14 @@
         case 'welcome':
           this.online = true;
           this.me.serverId = m.id;
+          if (m.name && m.name !== this.me.name) { // 伺服器改了名字（保留字）
+            this.me.name = m.name;
+            this.me.look = Avatar.makeLook(m.name);
+            document.getElementById('me').textContent = `💧 ${m.name}`;
+          }
           for (const p of m.players) addRemote(p);
           logEl.innerHTML = '';
-          for (const h of m.history) line(h.name, h.text, false, true);
+          for (const h of m.history) if (!(window.Interact && Interact.isMuted(h.id))) line(h.name, h.text, false, true, h.id);
           system('已連上樂園，大家都在這裡 💧');
           updateCount();
           break;
@@ -67,12 +72,14 @@
           break;
         }
         case 'chat': {
+          if (window.Interact && Interact.isMuted(m.id)) break;
           const p = m.id === this.me.serverId ? this.me : P.get(m.id);
           if (p) Game.say(p, m.text);
-          line(m.name, m.text, m.id === this.me.serverId);
+          line(m.name, m.text, m.id === this.me.serverId, false, m.id);
           break;
         }
         case 'emote':
+          if (window.Interact && Interact.isMuted(m.id)) break;
           if (window.Interact) Interact.onEmote(m, m.id === this.me.serverId);
           break;
         case 'visit':
@@ -160,13 +167,14 @@
     onlineEl.textContent = Net.online ? `🌊 ${n} 滴小水滴在線` : '🌊 單人模式';
   }
 
-  function line(name, text, mine, quiet) {
+  function line(name, text, mine, quiet, id) {
     const div = document.createElement('div');
     div.className = mine ? 'mine' : '';
     const b = document.createElement('b');
     b.textContent = name;
     b.className = 'who';
     b.dataset.name = name;
+    if (id) b.dataset.id = id;
     div.append(b, document.createTextNode('：'));
     // @提及：用「目前認得的名字」來比對，名字裡有空白或標點也沒問題
     const meName = Net.me && Net.me.name;
