@@ -26,7 +26,7 @@
     let g = Game.players.get(ID);
     if (!g) {
       g = Game.makePlayer(ID, NAME, POS.x, POS.y);
-      g.look = LOOK; g.npc = true; g.facing = -1;
+      g.look = LOOK; g.npc = true; g.ai = true; g.facing = -1;
       Game.players.set(ID, g);
     }
     g.x = POS.x; g.y = POS.y; g.moving = false;

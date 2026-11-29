@@ -11,13 +11,16 @@
   // 散步的小水滴（原創角色，說溫暖的話，不扮演任何真人）
   // 位置由「現在時間」算出來，所以每個人看到的都在同一個地方，不用花連線額度
   // =====================================================================
-  const RIVER = [];
-  for (let y = 160; y <= 1880; y += 80) RIVER.push([World.riverX(y) + 40, y]);
+  // 路線都以地標、路口為基準（地圖是簡化的真實台北）
+  const PL = World.PLACES, X = World.CROSS, C = World.CAMPFIRE;
+  const RIVER = World.RIVERSIDE;
+  const at = (p, pts) => pts.map(([dx, dy]) => [p.x + dx, p.y + dy]);
+  const xy = (p) => [p.x, p.y];
   const pingpong = (pts) => pts.concat(pts.slice(1, -1).reverse());
   const NPCS = [
     {
       id: 'npc:nuan', name: '暖暖', look: { hue: 25, sat: 85, light: 60, accessory: 'scarf', accHue: 0, eyes: 'happy', blush: true },
-      route: [[1600, 1420], [1600, 1135], [1470, 1070], [1600, 985], [1730, 1070], [1600, 1135]],
+      route: at(C, [[0, 230], [0, 85], [-130, 20], [0, -65], [130, 20], [0, 85]]),
       lines: ['今天辛苦了，先喝口熱茶吧 🍵', '難過的話，在這裡說出來沒關係', '我們都在喔', '營火很暖，過來坐坐吧 🔥'],
     },
     {
@@ -27,63 +30,63 @@
     },
     {
       id: 'npc:qing', name: '小晴', look: { hue: 50, sat: 90, light: 62, accessory: 'star', accHue: 50, eyes: 'sparkle', blush: true },
-      route: [[1000, 620], [2050, 620], [2050, 1420], [1000, 1420]],
+      route: [xy(X.minquanW), xy(X.minquanE), xy(X.zhongxiaoE), xy(X.zhongxiaoW)],
       lines: ['明天也會有太陽的 ☀️', '記得好好吃飯、好好睡覺喔', '你今天也很努力了'],
     },
     {
       id: 'npc:pao', name: '泡泡', look: { hue: 330, sat: 70, light: 70, accessory: 'bow', accHue: 340, eyes: 'happy', blush: true },
-      route: pingpong([[1000, 150], [1000, 620], [1000, 1420], [1000, 1920]]),
+      route: pingpong([xy(X.beitou), xy(X.shilin), xy(X.minquanW), xy(X.zhongxiaoW), xy(X.gongguan)]),
       lines: ['給你一個抱抱 🤗', '累了就坐下來休息一下', '能遇到你真好'],
     },
     {
       id: 'npc:shu', name: '小樹', look: { hue: 120, sat: 50, light: 55, accessory: 'leaf', accHue: 120, eyes: 'sleepy', blush: true },
-      route: pingpong([[2050, 1920], [2050, 1420], [2950, 1420]]),
+      route: pingpong([xy(X.gongguan), ...World.ROADS[5].slice(1)]),
       lines: ['慢慢來，沒關係的 🌱', '想哭就哭一下，也沒關係', '一起慢慢走就好'],
     },
     // ---- 各地標的散步小水滴 ----
     {
       id: 'npc:abei', name: '阿北', look: { hue: 30, sat: 30, light: 58, accessory: 'beanie', accHue: 210, eyes: 'happy', blush: false },
-      route: pingpong([[540, 1115], [760, 1115]]), speed: 25,
+      route: pingpong(at(PL.redhouse, [[-110, 55], [110, 55]])), speed: 25,
       lines: ['少年仔，吃飽沒？', '紅樓這裡我走了幾十年，什麼風雨都看過', '日子會過去的，慢慢來'],
     },
     {
       id: 'npc:photo', name: '阿拍', look: { hue: 270, sat: 55, light: 62, accessory: 'headphones', accHue: 280, eyes: 'sparkle', blush: true },
-      route: pingpong([[2330, 1060], [2580, 1060]]), speed: 30,
+      route: pingpong(at(PL.tw101, [[-125, 60], [125, 60]])), speed: 30,
       lines: ['要不要跟 101 拍張照？📸', '今天的你，也值得被好好記住', '笑一個～不笑也沒關係'],
     },
     {
       id: 'npc:hiker', name: '山山', look: { hue: 95, sat: 55, light: 52, accessory: 'leaf', accHue: 90, eyes: 'dot', blush: true },
-      route: pingpong([[2620, 995], [2950, 995]]), speed: 30,
+      route: pingpong(at(PL.elephant, [[-230, 55], [100, 55]])), speed: 30,
       lines: ['爬山很累，但山頂的風很值得 ⛰️', '一步一步來就好', '累了就停下來喝口水'],
     },
     {
       id: 'npc:fisher', name: '釣叔', look: { hue: 200, sat: 25, light: 55, accessory: 'beanie', accHue: 30, eyes: 'sleepy', blush: false },
-      route: pingpong([[120, 720], [300, 720]]), speed: 15,
+      route: pingpong(at(PL.pier, [[-10, 0], [110, 0]])), speed: 15,
       lines: ['釣魚靠的是耐心，人生也是 🎣', '河水一直流，總會流到海裡', '坐下來陪我看看河吧'],
     },
     {
       id: 'npc:grand', name: '圓圓', look: { hue: 0, sat: 75, light: 62, accessory: 'bow', accHue: 45, eyes: 'happy', blush: true },
-      route: pingpong([[990, 385], [1310, 385]]), speed: 30,
+      route: pingpong(at(PL.grand, [[-150, 50], [100, 50]])), speed: 30,
       lines: ['圓山的夜景很漂亮喔 ✨', '今天也謝謝你來', '給自己一點溫柔吧'],
     },
     {
       id: 'npc:cat', name: '喵空', look: { hue: 35, sat: 70, light: 68, accessory: 'bow', accHue: 330, eyes: 'happy', blush: true },
-      route: pingpong([[2300, 1975], [2820, 1975]]), speed: 35,
+      route: pingpong(at(PL.maokong, [[-200, 75], [200, 75]])), speed: 35,
       lines: ['喵～搭纜車上山喝杯茶吧 🍵', '喵，抱抱就不難過了', '呼嚕呼嚕……'],
     },
     {
       id: 'npc:run', name: '小跑', look: { hue: 180, sat: 70, light: 55, accessory: 'star', accHue: 55, eyes: 'sparkle', blush: false },
-      route: [[1000, 1420], [2050, 1420], [2050, 620], [1000, 620]], speed: 110,
+      route: [xy(X.zhongxiaoW), xy(X.zhongxiaoE), xy(X.minquanE), xy(X.minquanW)], speed: 110,
       lines: ['跑起來心情會好一點！🏃', '一起加油，不要停下來喔', '呼、呼，你也要記得運動'],
     },
     {
       id: 'npc:camp1', name: '柴柴', look: { hue: 20, sat: 65, light: 50, accessory: 'scarf', accHue: 140, eyes: 'dot', blush: true },
-      route: pingpong([[1470, 1110], [1520, 960], [1680, 960], [1730, 1110]]), speed: 20,
+      route: pingpong(at(C, [[-130, 60], [-80, -90], [80, -90], [130, 60]])), speed: 20,
       lines: ['營火劈哩啪啦，好安心 🔥', '要不要一起烤地瓜？', '在這裡，不用假裝很好'],
     },
     {
       id: 'npc:camp2', name: '星星', look: { hue: 230, sat: 60, light: 66, accessory: 'star', accHue: 50, eyes: 'sparkle', blush: true },
-      route: pingpong([[1730, 1000], [1600, 1135], [1470, 1000]]), speed: 18,
+      route: pingpong(at(C, [[130, -50], [0, 85], [-130, -50]])), speed: 18,
       lines: ['晚上抬頭看，星星一直都在 ⭐', '你不是一個人喔', '我們明天也在這裡'],
     },
     {
