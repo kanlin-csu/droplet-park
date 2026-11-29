@@ -1,0 +1,6 @@
+{
+  // Cloudflare Workers 設定：目前只放靜態網頁，第 2 步會加上即時連線
+  "name": "droplet-park",
+  "compatibility_date": "2025-10-01",
+  "assets": { "directory": "./public" }
+}

@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>小水滴樂園</title>
+  <meta name="description" content="每一滴小水滴聚在一起，就是洋流。進來走走，互相取暖。">
+  <meta name="theme-color" content="#0b4f6c">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="world"></canvas>
+
+  <!-- 進場畫面 -->
+  <div id="join" class="overlay">
+    <div class="card">
+      <h1>小水滴樂園</h1>
+      <p class="sub">每一滴小水滴聚在一起，就是洋流。</p>
+      <canvas id="preview" width="160" height="160"></canvas>
+      <form id="joinForm" autocomplete="off">
+        <input id="nameInput" maxlength="12" placeholder="輸入你的代號" required>
+        <button type="submit">走進樂園</button>
+      </form>
+      <p class="hint">同一個代號，永遠是同一滴小水滴。</p>
+    </div>
+  </div>
+
+  <!-- 遊戲中介面 -->
+  <div id="hud" hidden>
+    <div id="topbar">
+      <span id="me"></span>
+      <span class="help">方向鍵 / WASD 移動，或點地面走過去</span>
+    </div>
+    <form id="chatForm" autocomplete="off">
+      <input id="chatInput" maxlength="80" placeholder="說點什麼…（Enter 送出）">
+      <button type="submit">說</button>
+    </form>
+  </div>
+
+  <script src="avatar.js"></script>
+  <script src="world.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
