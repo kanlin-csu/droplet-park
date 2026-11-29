@@ -181,7 +181,7 @@
   const breathBtn = $('breathBtn'), panel = $('breathPanel'), ring = $('breathRing'), text = $('breathText');
   Game.beforeFrame.push(() => {
     const me = Game.me;
-    breathBtn.hidden = !me || !!document.querySelector('.overlay:not([hidden])') || Math.hypot(me.x - C.x, me.y - C.y) > 240;
+    breathBtn.hidden = !me || !!document.querySelector('.overlay:not([hidden])') || ((me.x - C.x) / 190) ** 2 + ((me.y - C.y) / 140) ** 2 >= 1; // 營火廣場
   });
   const STEPS = [['吸氣⋯⋯', 4, 1.6], ['停一下', 2, 1.6], ['慢慢吐氣⋯⋯', 6, 0.8]];
   let timers = [];
