@@ -100,7 +100,7 @@
     bubble('u', text);
     if (who === ID) window.dispatchEvent(new CustomEvent('droplet:talk')); // 任務冊：跟燈燈說說話
     rid++;
-    const sent = Net.ask(text, history.slice(-6), rid, who === ID ? null : who);
+    const sent = Net.ask(text, history.slice(-10), rid, who === ID ? null : who);
     history.push({ r: 'u', c: text });
     if (sent) {
       waiting = bubble('a wait', '燈燈想一下…');
