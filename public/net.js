@@ -168,19 +168,27 @@
     b.className = 'who';
     b.dataset.name = name;
     div.append(b, document.createTextNode('：'));
-    // @提及：把 @名字 標出來；提到自己時整行亮起來
+    // @提及：用「目前認得的名字」來比對，名字裡有空白或標點也沒問題
     const meName = Net.me && Net.me.name;
-    for (const part of text.split(/(@[^\s@，。！？,.!?]{1,12})/)) {
-      if (part.startsWith('@')) {
-        const span = document.createElement('span');
-        span.className = 'mention';
-        span.textContent = part;
-        div.append(span);
-        if (meName && part.slice(1) === meName && !mine && !quiet) {
-          div.classList.add('to-me');
-          if (window.Interact) Interact.mentioned(name);
-        }
-      } else div.append(document.createTextNode(part));
+    const known = new Set([meName]);
+    for (const p of Game.players.values()) known.add(p.name);
+    const names = [...known].filter(Boolean).sort((x, y) => y.length - x.length);
+    let rest = text;
+    while (rest) {
+      const at = rest.indexOf('@');
+      if (at < 0) { div.append(document.createTextNode(rest)); break; }
+      div.append(document.createTextNode(rest.slice(0, at)));
+      const who = names.find((n) => rest.startsWith('@' + n, at));
+      if (!who) { div.append(document.createTextNode('@')); rest = rest.slice(at + 1); continue; }
+      const span = document.createElement('span');
+      span.className = 'mention';
+      span.textContent = '@' + who;
+      div.append(span);
+      if (who === meName && !mine && !quiet) {
+        div.classList.add('to-me');
+        if (window.Interact) Interact.mentioned(name);
+      }
+      rest = rest.slice(at + 1 + who.length);
     }
     push(div);
   }
