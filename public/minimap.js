@@ -3,7 +3,30 @@
   const cv = document.getElementById('minimap');
   const g = cv.getContext('2d');
   let big = false;
-  cv.addEventListener('click', () => { big = !big; cv.classList.toggle('big', big); draw(); });
+  // 小的時候點一下放大；放大後點地圖上的位置，就搭「洋流」傳送過去
+  cv.addEventListener('click', (e) => {
+    const me = Game.me;
+    if (big && me) {
+      const r = cv.getBoundingClientRect();
+      const wx = ((e.clientX - r.left) / r.width) * World.W, wy = ((e.clientY - r.top) / r.height) * World.H;
+      const spot = nearestWalkable(wx, wy);
+      if (spot) {
+        me.x = spot[0]; me.y = spot[1]; me.tx = me.ty = null;
+        if (window.Sfx) Sfx.play('splash');
+        if (window.Net) Net.system('🌊 搭著洋流移動過去了');
+      }
+    }
+    big = !big; cv.classList.toggle('big', big); draw();
+  });
+  function nearestWalkable(x, y) {
+    for (let r = 0; r < 400; r += 20) {
+      for (let a = 0; a < 16; a++) {
+        const px = x + Math.cos((a / 16) * Math.PI * 2) * r, py = y + Math.sin((a / 16) * Math.PI * 2) * r;
+        if (World.walkable(px, py) && World.walkable(px, py + 10)) return [px, py];
+      }
+    }
+    return null;
+  }
 
   function draw() {
     const me = Game.me;

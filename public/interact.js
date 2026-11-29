@@ -189,6 +189,7 @@
     // 被做動作的是自己時，伺服器給的是 serverId，本機玩家則存在 'me'
     const target = !m.target ? null : (Game.me && m.target === Game.me.serverId ? Game.me : Game.players.get(m.target));
     if (!actor) return;
+    if (mine && window.Sfx) Sfx.play('chime');
     if (mine && target && target !== Game.me) window.dispatchEvent(new CustomEvent('droplet:comfort', { detail: { id: target.id } }));
     Game.say(actor, e.say);
     const now = performance.now();
@@ -300,6 +301,7 @@
   Game.beforeFrame.push(checkChests);
 
   function openChest(c) {
+    if (window.Sfx) Sfx.play('chest');
     found.add(c.i);
     storage.set('droplet:found', JSON.stringify([...found]));
     updateCounter();
