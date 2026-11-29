@@ -313,3 +313,9 @@ button:active { transform: translate(3px, 3px); box-shadow: none; }
 #helpBtn { font-size: 13px; padding: 6px 10px; background: #fffdf4; color: var(--ink); pointer-events: auto; }
 button.linkish { background: none; border: 0; box-shadow: none; padding: 0 2px; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
 @media (max-width: 520px) { #helpBtn { padding: 4px 8px; } #helpBtn .lbl { display: none; } }
+
+/* 聊天室開關 */
+#chatToggle { font-size: 13px; padding: 6px 10px; background: var(--card); color: var(--ink); pointer-events: auto; }
+#chatToggle.unread { background: #ffd54f; }
+body.chat-off #chatLog { display: none; }
+@media (max-width: 520px) { #chatToggle { padding: 4px 8px; } }

@@ -276,7 +276,26 @@
     logEl.append(div);
     while (logEl.children.length > 60) logEl.firstChild.remove();
     logEl.scrollTop = logEl.scrollHeight;
+    if (chatOff) { unread++; drawChatBtn(); }
   }
+
+  // 聊天室可以收起來：收起時按鈕上顯示有幾則新訊息
+  const chatBtn = document.getElementById('chatToggle');
+  let chatOff = false, unread = 0;
+  try { chatOff = localStorage.getItem('droplet:chatOff') === '1'; } catch { /* 無痕模式 */ }
+  function drawChatBtn() {
+    document.body.classList.toggle('chat-off', chatOff);
+    chatBtn.textContent = chatOff ? (unread ? `💬 ${unread > 99 ? '99+' : unread}` : '💬') : '💬 收起';
+    chatBtn.title = chatOff ? '打開聊天室' : '收起聊天室';
+    chatBtn.classList.toggle('unread', chatOff && unread > 0);
+  }
+  chatBtn.addEventListener('click', () => {
+    chatOff = !chatOff; unread = 0;
+    try { localStorage.setItem('droplet:chatOff', chatOff ? '1' : '0'); } catch { /* 無痕模式 */ }
+    drawChatBtn();
+    if (!chatOff) logEl.scrollTop = logEl.scrollHeight;
+  });
+  drawChatBtn();
 
   Net.system = system;
   Net.push = push;
