@@ -15,11 +15,29 @@
   const BUBBLE_MS = 6000;
   const MOODS = ['☀️', '🌤️', '☁️', '🌧️', '⛈️'];
 
-  let dpr = 1, vw = 0, vh = 0;
+  // vw、vh 是畫面上看得到的「世界」大小；縮小（zoom < 1）就看得到更大的範圍
+  const ZOOM_MIN = 0.5, ZOOM_MAX = 1.25;
+  let dpr = 1, vw = 0, vh = 0, sw = 0, sh = 0;
+  let zoom = (() => {
+    let z = NaN;
+    try { z = Number(localStorage.getItem('droplet:zoom')); } catch { /* 忽略 */ }
+    return z >= ZOOM_MIN && z <= ZOOM_MAX ? z : (window.innerWidth < 520 ? 0.67 : 1); // 手機預設拉遠一點
+  })();
   function resize() {
     dpr = Math.min(window.devicePixelRatio || 1, 2);
-    vw = window.innerWidth; vh = window.innerHeight;
-    canvas.width = vw * dpr; canvas.height = vh * dpr;
+    sw = window.innerWidth; sh = window.innerHeight;
+    canvas.width = sw * dpr; canvas.height = sh * dpr;
+    vw = sw / zoom; vh = sh / zoom;
+  }
+  function setZoom(z, cx = sw / 2, cy = sh / 2) {
+    z = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, Math.round(z * 100) / 100));
+    if (z === zoom) return;
+    // 以手指／滑鼠的位置為中心縮放
+    const wx = cam.x + cx / zoom, wy = cam.y + cy / zoom;
+    zoom = z;
+    vw = sw / zoom; vh = sh / zoom;
+    cam.x = wx - cx / zoom; cam.y = wy - cy / zoom;
+    try { localStorage.setItem('droplet:zoom', String(zoom)); } catch { /* 忽略 */ }
   }
   window.addEventListener('resize', resize);
   resize();
@@ -180,10 +198,41 @@
   window.addEventListener('keyup', (e) => keys.delete(e.key.toLowerCase()));
   window.addEventListener('blur', () => keys.clear());
 
+  // ===== 縮放：雙指捏合、滑鼠滾輪、＋／－ 按鈕 =====
+  const touches = new Map();
+  let pinch = null;
   canvas.addEventListener('pointerdown', (e) => {
-    if (!me) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (touches.size === 2) {
+      const [a, b] = [...touches.values()];
+      pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) || 1, z: zoom };
+      if (me) me.tx = me.ty = null; // 兩隻手指是在縮放，不是要走路
+      tapMark = null;
+    }
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!touches.has(e.pointerId)) return;
+    touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && touches.size === 2) {
+      const [a, b] = [...touches.values()];
+      setZoom(pinch.z * Math.hypot(a.x - b.x, a.y - b.y) / pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2);
+    }
+  });
+  const lift = (e) => { touches.delete(e.pointerId); if (touches.size < 2) pinch = null; };
+  canvas.addEventListener('pointerup', lift);
+  canvas.addEventListener('pointercancel', lift);
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    setZoom(zoom * Math.exp(-e.deltaY * 0.0015), e.clientX, e.clientY);
+  }, { passive: false });
+  const zoomIn = document.getElementById('zoomIn'), zoomOut = document.getElementById('zoomOut');
+  if (zoomIn) zoomIn.addEventListener('click', () => setZoom(zoom * 1.2));
+  if (zoomOut) zoomOut.addEventListener('click', () => setZoom(zoom / 1.2));
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (!me || touches.size > 1) return;
     chatInput.blur();
-    const wx = e.clientX + cam.x, wy = e.clientY + cam.y;
+    const wx = e.clientX / zoom + cam.x, wy = e.clientY / zoom + cam.y;
     me.tx = wx; me.ty = wy;
     tapMark = { x: wx, y: wy, t: performance.now() };
   });
@@ -395,7 +444,7 @@
     for (const fn of overlays) fn(bctx, t, now);
 
     // --- 放大到畫面 ---
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.setTransform(dpr * zoom, 0, 0, dpr * zoom, 0, 0);
     ctx.imageSmoothingEnabled = false;
     ctx.drawImage(buf, -(cam.x - ox * S), -(cam.y - oy * S), bw * S, bh * S);
 
@@ -431,5 +480,5 @@
   requestAnimationFrame(loop);
 
   // 給之後的多人版使用
-  window.Game = { players, makePlayer, say, extraDrawables, overlays, beforeFrame, textOverlays, FONT, MOODS, bctx, get me() { return me; }, cam };
+  window.Game = { players, makePlayer, say, extraDrawables, overlays, beforeFrame, textOverlays, FONT, MOODS, bctx, get me() { return me; }, cam, get zoom() { return zoom; }, setZoom };
 })();
