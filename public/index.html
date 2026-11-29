@@ -214,6 +214,18 @@
     </div>
   </div>
 
+  <!-- 告示牌 -->
+  <button id="spotBtn" type="button" hidden>📰 告示牌</button>
+  <div id="spotPanel" class="overlay" hidden>
+    <div class="card wish-card spot-card">
+      <h2 id="spotTitle"></h2>
+      <div id="spotBody"></div>
+      <p id="spotSrc" class="hint"></p>
+      <button id="spotFlower" type="button" hidden></button>
+      <button id="spotClose" type="button">知道了</button>
+    </div>
+  </div>
+
   <!-- 操作教學 -->
   <div id="helpModal" class="overlay" hidden>
     <div class="card help-card">
@@ -242,6 +254,7 @@
         <li><b>🧭 委託</b>：每天三個小委託，附近的 NPC 也會頭頂 ❗ 跑來請你幫忙（點它或按「好啊」）。跟著黃色箭頭走，做完今日洋流 +2，NPC 會記得你。</li>
         <li>委託的主題是沈伯洋參選台北市長時提出的市政政見，面板裡有新聞出處。</li>
         <li><b>🫧 小水滴夥伴</b>：在委託面板裡帶一滴夥伴，它會跟著你走。</li>
+        <li><b>📰 告示牌</b>：社子島、大直工地、信義區食安、守護孩子提醒牌，走近或點一下就能看發生過什麼（附新聞出處）。</li>
         <li><b>📝 地標留言</b>：走到地標旁邊，可以看看前人留的話，也留一句給後來的人。</li>
       </ul>
       <h3>🔥 營火邊（大安森林公園）</h3>
@@ -299,6 +312,7 @@
   <script src="quests.js"></script>
   <script src="errands.js"></script>
   <script src="company.js"></script>
+  <script src="spots.js"></script>
   <script src="minimap.js"></script>
 </body>
 </html>

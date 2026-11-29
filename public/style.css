@@ -360,3 +360,15 @@ body.chat-off #chatLog { display: none; }
 #noteList li.hint { border: 0; background: none; text-align: center; }
 #noteList p { margin: 0 0 2px; font-size: 15px; line-height: 1.5; word-break: break-word; }
 #noteList span { font-size: 12px; color: var(--muted); }
+
+/* 告示牌 */
+#spotBtn[hidden], #spotPanel[hidden], #spotFlower[hidden] { display: none; }
+#spotBtn {
+  position: absolute; left: 50%; bottom: 200px; transform: translateX(-50%); z-index: 5;
+  background: #f5e6c8; color: var(--ink); font-size: 15px; padding: 6px 14px;
+}
+.spot-card { width: min(440px, 100%); max-height: 86vh; overflow-y: auto; }
+#spotBody p { margin: 0 0 8px; text-align: left; line-height: 1.6; font-size: 15px; }
+#spotSrc { text-align: left !important; font-size: 12px; }
+#spotSrc a { color: #1e5f7a; }
+#spotFlower { background: #fff59d; color: var(--ink); }
