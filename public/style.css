@@ -122,3 +122,8 @@ button:active { transform: translate(3px, 3px); box-shadow: none; }
 #stick { border-radius: 0; border: 3px solid rgba(18,50,63,.7); }
 #knob { border-radius: 0; border: 3px solid var(--ink); }
 #tip { border-color: #fff; }
+
+/* 平板、橫向手機也有搖桿：聊天紀錄移到上方，避免跟搖桿重疊 */
+@media (pointer: coarse) {
+  #chatLog { top: 96px; bottom: auto; max-height: 22vh; }
+}
