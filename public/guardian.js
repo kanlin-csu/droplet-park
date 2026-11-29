@@ -80,7 +80,7 @@
   Game.tapHandlers.push((wx, wy) => {
     let best = null, bd = Infinity;
     for (const p of Game.players.values()) {
-      if (!p.npc || p.visitor) continue;
+      if (!p.npc || p.visitor || p.local) continue; // 只有自己看得到的夥伴、委託角色不能聊
       const dx = Math.abs(wx - p.x), dy = wy - p.y;
       if (dx > 36 || dy > 14 || dy < -78) continue; // 小水滴的身體範圍
       const d = dx + Math.abs(dy + 30);

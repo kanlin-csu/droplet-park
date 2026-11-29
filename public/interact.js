@@ -163,7 +163,7 @@
   function nearest(me) {
     let best = null, bd = 190;
     for (const p of Game.players.values()) {
-      if (p === me) continue;
+      if (p === me || p.local) continue; // 只有自己看得到的角色不算
       const d = Math.hypot(p.x - me.x, p.y - me.y);
       if (d < bd) { bd = d; best = p; }
     }

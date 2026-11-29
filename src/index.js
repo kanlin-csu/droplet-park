@@ -69,6 +69,11 @@ const askTidy = (s) => cut(String(s ?? '').replace(/\s+/g, ' '), 220);
 // ===== 放天燈、漂流瓶、今日洋流 =====
 const WISH_MAX = 30, LANTERN_KEEP = 30 * 60 * 1000, LANTERNS = 40, LANTERN_GAP = 3 * 60 * 1000;
 const BOTTLE_MAX = 60, BOTTLES = 200, BOTTLE_DAYS = 7, BOTTLE_PICKS = 5, BOTTLE_GAP = 3 * 60 * 1000, PICK_GAP = 10 * 1000;
+// 地標留言：留一句話給後來走到這裡的人
+const NOTE_MAX = 40, NOTES_PER = 8, NOTE_DAYS = 7, NOTE_GAP = 2 * 60 * 1000;
+const NOTE_SPOTS = ['tw101', 'elephant', 'grand', 'redhouse', 'pier', 'maokong', 'campfire', 'airport', 'shezi'];
+// 小委託：做完幫今日洋流加 2 滴；一個連線每天最多算 12 次
+const ERRAND_FLOW = 2, ERRAND_CAP = 12, ERRAND_GAP = 20 * 1000;
 const FLOW_MILE = 100; // 每匯聚 100 滴，告訴大家一次
 // ===== 心情天氣、裝扮、檢舉 =====
 const MOODS = 5; // ☀️ 🌤️ ☁️ 🌧️ ⛈️
@@ -204,6 +209,9 @@ export class Park extends DurableObject {
     if (m.t === 'lantern') return this.lantern(ws, a, m);
     if (m.t === 'bottle') return this.throwBottle(ws, a, m);
     if (m.t === 'pick') return this.pickBottle(ws, a);
+    if (m.t === 'notes') return this.sendNotes(ws, m.k);
+    if (m.t === 'note') return this.leaveNote(ws, a, m);
+    if (m.t === 'errand') return this.errand(ws, a);
 
     if (m.t === 'chat') {
       const text = clean(cut(m.text, CHAT_MAX));
@@ -356,6 +364,47 @@ export class Park extends DurableObject {
       const o = w.deserializeAttachment();
       if (o?.id && o.name === b.name && w !== ws) this.notice(w, `🍶 你丟的漂流瓶被「${a.name}」撿到了`);
     }
+  }
+
+  // ---- 地標留言：每個地標留最近 8 則，7 天後消失 ----
+  async loadNotes() {
+    const now = Date.now(), all = (await this.ctx.storage.get('notes')) || {};
+    for (const k of Object.keys(all)) all[k] = all[k].filter((n) => now - n.ts < NOTE_DAYS * 86400 * 1000);
+    return all;
+  }
+  async sendNotes(ws, k) {
+    if (!NOTE_SPOTS.includes(k)) return;
+    const list = (await this.loadNotes())[k] || [];
+    ws.send(JSON.stringify({ t: 'notes', k, list }));
+  }
+  async leaveNote(ws, a, m) {
+    if (!NOTE_SPOTS.includes(m.k)) return;
+    const text = clean(cut(m.text, NOTE_MAX));
+    if (!text) return;
+    const now = Date.now();
+    if (now - (a.lastNote || 0) < NOTE_GAP) return this.notice(ws, '留言要慢慢留，過兩分鐘再寫一句吧 📝');
+    a.lastNote = now;
+    ws.serializeAttachment(a);
+    const n = { name: a.name, text, ts: now };
+    const all = await this.loadNotes();
+    const list = all[m.k] || [];
+    if (a.mutedUntil > now) { ws.send(JSON.stringify({ t: 'notes', k: m.k, list: [...list, n], sent: true })); return; }
+    list.push(n);
+    while (list.length > NOTES_PER) list.shift();
+    all[m.k] = list;
+    await this.ctx.storage.put('notes', all);
+    ws.send(JSON.stringify({ t: 'notes', k: m.k, list, sent: true }));
+    this.addFlow(1);
+  }
+
+  // ---- 小委託：前端判斷完成，伺服器只負責限量加洋流 ----
+  errand(ws, a) {
+    const now = Date.now(), day = twDay(now);
+    if (a.errandDay !== day) { a.errandDay = day; a.errandN = 0; }
+    if (a.errandN >= ERRAND_CAP || now - (a.lastErrand || 0) < ERRAND_GAP) return;
+    a.errandN++; a.lastErrand = now;
+    ws.serializeAttachment(a);
+    if (!(a.mutedUntil > now)) this.addFlow(ERRAND_FLOW);
   }
 
   // ---- 今日洋流：大家的抱抱、天燈、漂流瓶匯成一條河（台灣時間每天重算） ----

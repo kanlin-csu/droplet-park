@@ -116,6 +116,9 @@
         case 'notice':
           system(m.text);
           break;
+        case 'notes':
+          if (window.Company) Company.notes(m);
+          break;
       }
     },
 
@@ -139,6 +142,11 @@
     bottle(text) {
       if (!this.online) return false;
       this.ws.send(JSON.stringify({ t: 'bottle', text }));
+      return true;
+    },
+    send(obj) { // 小委託、地標留言用
+      if (!this.online) return false;
+      this.ws.send(JSON.stringify(obj));
       return true;
     },
     pick() {
@@ -296,6 +304,11 @@
     if (!chatOff) logEl.scrollTop = logEl.scrollHeight;
   });
   drawChatBtn();
+  // 上方按鈕排在手機上會折成好幾行：聊天紀錄放在按鈕下面，才不會蓋住按鈕
+  const topbar = document.getElementById('topbar');
+  const fitTop = () => document.documentElement.style.setProperty('--topH', `${Math.ceil(topbar.getBoundingClientRect().bottom)}px`);
+  if (window.ResizeObserver) new ResizeObserver(fitTop).observe(topbar);
+  window.addEventListener('resize', fitTop);
 
   Net.system = system;
   Net.push = push;

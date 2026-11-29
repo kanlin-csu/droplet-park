@@ -62,6 +62,7 @@
       <span id="online"></span>
       <span id="chestCount"></span>
       <button id="questBtn" type="button">📖 任務</button>
+      <button id="errandBtn" type="button" title="小委託：幫小水滴的忙">🧭<span class="lbl"> 委託</span></button>
       <button id="moodBtn" type="button" title="今天的心情天氣">🌤️<span class="lbl"> 心情</span></button>
       <button id="lanternBtn" type="button" title="放天燈">🏮<span class="lbl"> 放天燈</span></button>
       <span id="flow" title="今天大家的抱抱、天燈、漂流瓶，匯成的洋流">💧<span class="lbl"> 今日洋流</span> <b id="flowN">0</b></span>
@@ -79,6 +80,11 @@
     <div id="stick" aria-label="移動搖桿"><div id="knob"></div></div>
     <div id="tip">用手指點地面，小水滴就會走過去<br>也可以用左下角的搖桿</div>
     <div id="toast" hidden></div>
+    <button id="errandNow" type="button" hidden></button>
+    <div id="errandOffer" hidden>
+      <p id="eoText"></p>
+      <div><button id="eoYes" type="button">好啊，我來幫忙</button> <button id="eoNo" type="button">下次</button></div>
+    </div>
     <div id="bottom">
       <div id="mentionList" hidden></div>
       <div id="emoteBar" aria-label="安慰動作"></div>
@@ -174,6 +180,40 @@
     </div>
   </div>
 
+  <!-- 小委託 -->
+  <div id="errandPanel" class="overlay" hidden>
+    <div class="card quest-card errand-card">
+      <h2>🧭 小委託</h2>
+      <p id="erStat" class="hint"></p>
+      <h3>📅 今日三個委託</h3>
+      <ul id="erDaily" class="er-list"></ul>
+      <h3>🫧 小水滴夥伴</h3>
+      <div id="palRow"><button id="palToggle" type="button"></button> <label>名字 <input id="palName" maxlength="6"></label></div>
+      <p class="hint">夥伴會跟著你走，停下來時跟你說說話。只有你看得到。</p>
+      <details>
+        <summary>📚 全部委託（做過 <span id="erAllN"></span>）</summary>
+        <ul id="erAll" class="er-list"></ul>
+      </details>
+      <p class="hint">逛樂園時，附近的 NPC 偶爾會跑來請你幫忙（頭上有 ❗）。每個委託的主題，都是沈伯洋參選台北市長時提出的市政政見。📌 的說明是依新聞報導整理的摘要，不是他的原話，點出處可以看原文。委託裡的角色和故事都是原創的。</p>
+      <button id="erClose" type="button">好</button>
+    </div>
+  </div>
+
+  <!-- 地標留言 -->
+  <button id="noteBtn" type="button" hidden>📝 留言</button>
+  <div id="notePanel" class="overlay" hidden>
+    <div class="card wish-card">
+      <h2 id="noteTitle">📝 留言</h2>
+      <ul id="noteList"></ul>
+      <p class="hint">留一句話給後來走到這裡的人，大家都看得到，7 天後消失。不要留下電話、地址等個人資料。</p>
+      <form id="noteForm" autocomplete="off">
+        <input id="noteInput" maxlength="40" placeholder="給後來的人一句話…">
+        <button type="submit">留</button>
+      </form>
+      <button id="noteClose" type="button">繼續走</button>
+    </div>
+  </div>
+
   <!-- 操作教學 -->
   <div id="helpModal" class="overlay" hidden>
     <div class="card help-card">
@@ -197,11 +237,19 @@
         <li>上面的 <b>💬</b> 可以收起或打開聊天室；收起時會顯示有幾則新訊息。</li>
         <li>名牌前的標籤：<b>真人</b>是玩家、<b>NPC</b> 是散步的小水滴、<b>AI</b> 是燈燈、<b>致敬</b>是伯洋小水滴。</li>
       </ul>
+      <h3>🧭 一個人也不孤單</h3>
+      <ul>
+        <li><b>🧭 委託</b>：每天三個小委託，附近的 NPC 也會頭頂 ❗ 跑來請你幫忙（點它或按「好啊」）。跟著黃色箭頭走，做完今日洋流 +2，NPC 會記得你。</li>
+        <li>委託的主題是沈伯洋參選台北市長時提出的市政政見，面板裡有新聞出處。</li>
+        <li><b>🫧 小水滴夥伴</b>：在委託面板裡帶一滴夥伴，它會跟著你走。</li>
+        <li><b>📝 地標留言</b>：走到地標旁邊，可以看看前人留的話，也留一句給後來的人。</li>
+      </ul>
       <h3>🔥 營火邊（大安森林公園）</h3>
       <ul>
         <li>走近燈燈會出現「跟燈燈說說話」，它是 AI 陪伴者，只有你看得到對話。</li>
         <li><b>點一下地圖上的 NPC</b>（散步小水滴、遷遷）就能跟它聊天，每個都有自己的個性，都是 AI 扮演。伯洋小水滴只說公開原句，不能聊。</li>
         <li>「🌬️ 呼吸一下」帶你做三輪慢慢的呼吸。</li>
+        <li>一個人在營火邊坐著不動，會有路過的小水滴過來陪你坐（只有你看得到）。</li>
         <li>三個以上真人一起坐在營火邊，火會變大、飄出音符。</li>
       </ul>
       <h3>✨ 可以做的事</h3>
@@ -249,6 +297,8 @@
   <script src="mood.js"></script>
   <script src="help.js"></script>
   <script src="quests.js"></script>
+  <script src="errands.js"></script>
+  <script src="company.js"></script>
   <script src="minimap.js"></script>
 </body>
 </html>
