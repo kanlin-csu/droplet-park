@@ -102,8 +102,9 @@ export class Park extends DurableObject {
         chatTimes: [],
       };
       ws.serializeAttachment(p);
-      if (renamed) ws.send(JSON.stringify({ t: 'notice', text: `這個代號是保留的，先幫你取名「${name}」，換個代號重新進來也可以 💧` }));
       ws.send(JSON.stringify({ t: 'welcome', id: p.id, name: p.name, players: this.players().filter((q) => q.id !== p.id), history: await this.loadHistory() }));
+      // 通知要在 welcome 之後送，不然會被清空聊天紀錄時一起清掉
+      if (renamed) ws.send(JSON.stringify({ t: 'notice', text: `這個代號是保留的，先幫你取名「${name}」，換個代號重新進來也可以 💧` }));
       this.broadcast({ t: 'join', player: publicPlayer(p) }, ws);
       if (!(await this.ctx.storage.getAlarm())) await this.scheduleVisit(60 * 1000);
       return;
@@ -135,7 +136,7 @@ export class Park extends DurableObject {
       ws.serializeAttachment(a);
       const msg = { t: 'chat', id: a.id, name: a.name, text, ts: now };
       const h = await this.loadHistory();
-      h.push({ name: a.name, text, ts: now });
+      h.push({ id: a.id, name: a.name, text, ts: now });
       while (h.length > HISTORY) h.shift();
       await this.ctx.storage.put('history', h);
       this.broadcast(msg);
