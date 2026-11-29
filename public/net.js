@@ -100,9 +100,9 @@
       return true;
     },
 
-    ask(text, history) {
+    ask(text, history, rid) {
       if (!this.online) return false;
-      this.ws.send(JSON.stringify({ t: 'ask', text, history }));
+      this.ws.send(JSON.stringify({ t: 'ask', text, history, rid }));
       return true;
     },
 

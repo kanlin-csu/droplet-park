@@ -20,7 +20,7 @@
 
   const btn = $('talkBtn'), panel = $('aiPanel'), log = $('aiLog'), form = $('aiForm'), input = $('aiInput');
   const history = []; // 只存在這個分頁的記憶體裡，關掉就沒了
-  let waiting = null, lastSay = 0, late = 0; // late：已經逾時、之後才到的回覆要略過
+  let waiting = null, lastSay = 0, rid = 0; // rid：每句話的編號，逾時後才到的舊回覆會被略過
 
   function place() {
     let g = Game.players.get(ID);
@@ -64,13 +64,14 @@
     if (!text || waiting) return;
     input.value = '';
     bubble('u', text);
-    const sent = Net.ask(text, history.slice(-6));
+    rid++;
+    const sent = Net.ask(text, history.slice(-6), rid);
     history.push({ r: 'u', c: text });
     if (sent) {
       waiting = bubble('a wait', '燈燈想一下…');
       // 太久沒回就先放一句，避免一直等
       const hit = CRISIS.some((w) => text.includes(w));
-      waiting.timer = setTimeout(() => { onAnswer({ text: hit ? CRISIS_REPLY : OFFLINE[0], ai: false, local: true, hotline: hit ? HOTLINE : null }); late++; }, 20000);
+      waiting.timer = setTimeout(() => { onAnswer({ text: hit ? CRISIS_REPLY : OFFLINE[0], ai: false, local: true, hotline: hit ? HOTLINE : null }); rid++; }, 20000);
     } else {
       // 單人模式：沒有 AI，給一句溫暖的話
       const hit = CRISIS.some((w) => text.includes(w));
@@ -79,7 +80,8 @@
   });
 
   function onAnswer(m) {
-    if (!waiting && late > 0 && m && !m.local) { late--; return; }
+    // 伺服器的回覆要對得上目前等待的那一句，不然就是逾時後才到的舊回覆
+    if (m && !m.local && (!waiting || m.rid !== rid)) return;
     if (waiting) { clearTimeout(waiting.timer); waiting.remove(); waiting = null; }
     if (!m || typeof m.text !== 'string') return;
     bubble('a', m.text);
