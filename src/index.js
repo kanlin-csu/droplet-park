@@ -44,6 +44,12 @@ const FALLBACK = [
 const CRISIS_REPLY = '聽到你這麼說，燈燈很擔心你。你願意的話，現在就打個電話，跟專人聊聊好嗎？';
 const askTidy = (s) => cut(String(s ?? '').replace(/\s+/g, ' '), 220);
 
+// ===== 放天燈、漂流瓶、今日洋流 =====
+const WISH_MAX = 30, LANTERN_KEEP = 30 * 60 * 1000, LANTERNS = 40, LANTERN_GAP = 3 * 60 * 1000;
+const BOTTLE_MAX = 60, BOTTLES = 200, BOTTLE_DAYS = 7, BOTTLE_PICKS = 5, BOTTLE_GAP = 3 * 60 * 1000, PICK_GAP = 10 * 1000;
+const FLOW_MILE = 100; // 每匯聚 100 滴，告訴大家一次
+const twDay = (now) => new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10);
+
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo);
 
 export default {
@@ -69,6 +75,7 @@ export class Park extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.history = null;
+    this.flow = null; this.flowTimer = null; this.flowSaved = 0;
   }
 
   async fetch(request) {
@@ -128,7 +135,7 @@ export class Park extends DurableObject {
         pic: typeof m.pic === 'string' && PIC_RE.test(m.pic) ? m.pic : null, // 自訂圖片：瀏覽器縮好的 20x24 點陣字串 // 完成任務冊的「洋流守護者」稱號
       };
       ws.serializeAttachment(p);
-      ws.send(JSON.stringify({ t: 'welcome', id: p.id, name: p.name, players: this.players().filter((q) => q.id !== p.id), history: await this.loadHistory() }));
+      ws.send(JSON.stringify({ t: 'welcome', id: p.id, name: p.name, players: this.players().filter((q) => q.id !== p.id), history: await this.loadHistory(), lanterns: await this.recentLanterns(), flow: (await this.loadFlow()).n }));
       // 通知要在 welcome 之後送，不然會被清空聊天紀錄時一起清掉
       if (renamed) ws.send(JSON.stringify({ t: 'notice', text: `這個代號是保留的，先幫你取名「${name}」，換個代號重新進來也可以 💧` }));
       this.broadcast({ t: 'join', player: publicPlayer(p) }, ws);
@@ -154,6 +161,9 @@ export class Park extends DurableObject {
       return;
     }
     if (m.t === 'ask') return this.ask(ws, a, m);
+    if (m.t === 'lantern') return this.lantern(ws, a, m);
+    if (m.t === 'bottle') return this.throwBottle(ws, a, m);
+    if (m.t === 'pick') return this.pickBottle(ws, a);
 
     if (m.t === 'chat') {
       const text = clean(cut(m.text, CHAT_MAX));
@@ -212,6 +222,90 @@ export class Park extends DurableObject {
       }
     }
     this.broadcast({ t: 'emote', id: a.id, name: a.name, kind: m.kind, target, targetName });
+    this.addFlow(1);
+  }
+
+  notice(ws, text) { try { ws.send(JSON.stringify({ t: 'notice', text })); } catch { /* 已斷線 */ } }
+
+  // ---- 放天燈：大家都看得到，30 分鐘後慢慢消失 ----
+  async recentLanterns() {
+    const now = Date.now();
+    return ((await this.ctx.storage.get('lanterns')) || []).filter((l) => now - l.ts < LANTERN_KEEP);
+  }
+  async lantern(ws, a, m) {
+    const now = Date.now();
+    if (now - (a.lastLantern || 0) < LANTERN_GAP) return this.notice(ws, '天燈要一盞一盞放，過幾分鐘再放一盞吧 🏮');
+    const text = clean(cut(m.text, WISH_MAX)) || '願大家都好好的';
+    a.lastLantern = now;
+    ws.serializeAttachment(a);
+    const l = { id: a.id, name: a.name, text, x: Math.round(a.x), y: Math.round(a.y), ts: now };
+    const list = await this.recentLanterns();
+    list.push(l);
+    while (list.length > LANTERNS) list.shift();
+    await this.ctx.storage.put('lanterns', list);
+    this.broadcast({ t: 'lantern', l });
+    this.addFlow(3);
+  }
+
+  // ---- 漂流瓶：丟進河裡，別人撿到隨機一瓶 ----
+  async loadBottles() {
+    const now = Date.now();
+    return ((await this.ctx.storage.get('bottles')) || []).filter((b) => now - b.ts < BOTTLE_DAYS * 86400 * 1000);
+  }
+  async throwBottle(ws, a, m) {
+    const now = Date.now();
+    const text = clean(cut(m.text, BOTTLE_MAX));
+    if (!text) return;
+    if (now - (a.lastBottle || 0) < BOTTLE_GAP) return this.notice(ws, '河上已經有你的瓶子在漂了，過幾分鐘再丟吧 🍶');
+    a.lastBottle = now;
+    ws.serializeAttachment(a);
+    const list = await this.loadBottles();
+    list.push({ name: a.name, text, ts: now, picks: 0 });
+    while (list.length > BOTTLES) list.shift();
+    await this.ctx.storage.put('bottles', list);
+    ws.send(JSON.stringify({ t: 'bottleSent' }));
+    this.addFlow(2);
+  }
+  async pickBottle(ws, a) {
+    const now = Date.now();
+    if (now - (a.lastPick || 0) < PICK_GAP) return this.notice(ws, '河水還在流，等一下再撈撈看 🌊');
+    a.lastPick = now;
+    ws.serializeAttachment(a);
+    const list = await this.loadBottles();
+    const others = list.filter((b) => b.name !== a.name);
+    if (!others.length) { ws.send(JSON.stringify({ t: 'bottle', none: true })); return; }
+    const b = others[Math.floor(Math.random() * others.length)];
+    b.picks = (b.picks || 0) + 1;
+    const keep = b.picks >= BOTTLE_PICKS ? list.filter((x) => x !== b) : list;
+    await this.ctx.storage.put('bottles', keep);
+    ws.send(JSON.stringify({ t: 'bottle', name: b.name, text: b.text, ts: b.ts }));
+    for (const w of this.ctx.getWebSockets()) { // 丟瓶子的人在線上的話，跟他說一聲
+      const o = w.deserializeAttachment();
+      if (o?.id && o.name === b.name && w !== ws) this.notice(w, `🍶 你丟的漂流瓶被「${a.name}」撿到了`);
+    }
+  }
+
+  // ---- 今日洋流：大家的抱抱、天燈、漂流瓶匯成一條河（台灣時間每天重算） ----
+  async loadFlow() {
+    if (!this.flow) this.flow = (await this.ctx.storage.get('flow')) || { day: '', n: 0 };
+    const day = twDay(Date.now());
+    if (this.flow.day !== day) this.flow = { day, n: 0 };
+    return this.flow;
+  }
+  async addFlow(k) {
+    const f = await this.loadFlow();
+    const before = f.n;
+    f.n += k;
+    if (Math.floor(f.n / FLOW_MILE) > Math.floor(before / FLOW_MILE)) {
+      this.broadcast({ t: 'flowMile', n: Math.floor(f.n / FLOW_MILE) * FLOW_MILE });
+    }
+    // 存檔和廣播最多每 3 秒一次，省免費額度
+    if (this.flowTimer) return;
+    this.flowTimer = setTimeout(() => {
+      this.flowTimer = null;
+      this.broadcast({ t: 'flow', n: this.flow.n });
+      if (this.flow.n !== this.flowSaved) { this.flowSaved = this.flow.n; this.ctx.storage.put('flow', this.flow); }
+    }, 3000);
   }
 
   // 跟燈燈一對一說話：只回給問的人，不存對話內容
