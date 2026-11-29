@@ -118,8 +118,8 @@
   <button id="talkBtn" type="button" hidden>🔥 跟燈燈說說話</button>
   <div id="aiPanel" class="overlay" hidden>
     <div class="card ai-card">
-      <h2>🔥 燈燈・AI 陪伴</h2>
-      <p class="hint ai-note">燈燈是 AI，不是真人，也不是沈伯洋。只有你看得到這段對話，伺服器不會保存。不要留下電話、地址等個人資料。</p>
+      <h2 id="aiTitle">🔥 燈燈・AI 陪伴</h2>
+      <p class="hint ai-note" id="aiNote">燈燈是 AI，不是真人，也不是沈伯洋。只有你看得到這段對話，伺服器不會保存。不要留下電話、地址等個人資料。</p>
       <div id="aiLog" aria-live="polite"></div>
       <form id="aiForm" autocomplete="off">
         <input id="aiInput" maxlength="120" placeholder="想說什麼都可以…">
@@ -198,6 +198,7 @@
       <h3>🔥 營火邊（大安森林公園）</h3>
       <ul>
         <li>走近燈燈會出現「跟燈燈說說話」，它是 AI 陪伴者，只有你看得到對話。</li>
+        <li><b>點一下地圖上的 NPC</b>（散步小水滴、遷遷）就能跟它聊天，每個都有自己的個性，都是 AI 扮演。伯洋小水滴只說公開原句，不能聊。</li>
         <li>「🌬️ 呼吸一下」帶你做三輪慢慢的呼吸。</li>
         <li>三個以上真人一起坐在營火邊，火會變大、飄出音符。</li>
       </ul>

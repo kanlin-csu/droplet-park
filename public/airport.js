@@ -88,7 +88,7 @@
     let g = Game.players.get(ID);
     if (!g) {
       g = Game.makePlayer(ID, '遷遷', HOME.x, HOME.y);
-      g.look = LOOK; g.npc = true;
+      g.look = LOOK; g.npc = true; g.lines = LINES;
       Game.players.set(ID, g);
     }
     // 在牌子旁邊來回踱步

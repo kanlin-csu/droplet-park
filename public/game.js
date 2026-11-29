@@ -233,6 +233,7 @@
     if (!me || touches.size > 1) return;
     chatInput.blur();
     const wx = e.clientX / zoom + cam.x, wy = e.clientY / zoom + cam.y;
+    for (const fn of tapHandlers) if (fn(wx, wy)) { me.tx = me.ty = null; return; } // 點到 NPC 之類的東西，就不走路
     me.tx = wx; me.ty = wy;
     tapMark = { x: wx, y: wy, t: performance.now() };
   });
@@ -474,11 +475,12 @@
   const extraDrawables = [];
   const overlays = [];
   const beforeFrame = [];
+  const tapHandlers = []; // 點畫面時先問這些，回傳 true 就不走過去
   const textOverlays = []; // 文字層：ctx 已經平移到世界座標
 
   lastFrame = performance.now();
   requestAnimationFrame(loop);
 
   // 給之後的多人版使用
-  window.Game = { players, makePlayer, say, extraDrawables, overlays, beforeFrame, textOverlays, FONT, MOODS, bctx, get me() { return me; }, cam, get zoom() { return zoom; }, setZoom };
+  window.Game = { players, makePlayer, say, extraDrawables, overlays, beforeFrame, textOverlays, tapHandlers, FONT, MOODS, bctx, get me() { return me; }, cam, get zoom() { return zoom; }, setZoom };
 })();

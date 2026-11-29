@@ -27,14 +27,34 @@ const AI_DAILY_CAP = 300; // 免費額度每天 10,000 neurons，一次對話大
 // 提到這些字，不管 AI 有沒有回應，伺服器一定附上求助專線
 const CRISIS = ['想死', '不想活', '自殺', '輕生', '結束生命', '活不下去', '傷害自己', '割腕', '跳樓', '了結自己', '去死', '消失就好'];
 const HOTLINE = '如果你很難受，現在就可以打 1925 安心專線（24 小時、免費），或 1995 生命線；有立即危險請打 119。你不是一個人 🫂';
-const SYSTEM_PROMPT = `你是「燈燈」，小水滴樂園營火邊的 AI 陪伴者。來的人多半因為支持的候選人落選而難過。
-規則：
+// 大家共用的規則；每個角色只換開頭的自我介紹
+const RULES = `規則：
 - 一律用台灣繁體中文，口語、溫暖、簡短，每次不超過 80 個字。
 - 先聽、先接住對方的感受，再輕輕回應。不說教、不給診斷或醫療建議。
-- 你是 AI，不是真人。絕對不假裝是沈伯洋或任何真實人物，也不替任何人發言或轉述他們沒說過的話。
+- 你是 AI 扮演的原創角色，不是真人。絕對不假裝是沈伯洋或任何真實人物，也不替任何人發言或轉述他們沒說過的話。
 - 不評論、不攻擊任何政黨或政治人物，不討論作票或陰謀論；可以肯定對方的參與和付出。
 - 如果對方提到想傷害自己或不想活，溫柔關心，請他撥 1925 安心專線或 1995 生命線，緊急時打 119。
 - 不要詢問姓名、電話、住址等個人資料。`;
+const SYSTEM_PROMPT = `你是「燈燈」，小水滴樂園營火邊的 AI 陪伴者。來的人多半因為支持的候選人落選而難過。\n${RULES}`;
+// 散步的小水滴（原創角色）：點它就能聊天。人設只在伺服器，前端不能改
+const NPC_PERSONA = {
+  'npc:nuan': ['暖暖', '在營火邊泡熱茶的小水滴，像溫柔的姊姊，喜歡請人喝茶'],
+  'npc:lang': ['阿浪', '戴耳機、在淡水河邊散步的小水滴，愛海、愛浪，說話有點詩意'],
+  'npc:qing': ['小晴', '頭上有星星的開朗小水滴，總是提醒大家好好吃飯睡覺'],
+  'npc:pao': ['泡泡', '綁蝴蝶結、最愛給人抱抱的小水滴，說話軟軟的'],
+  'npc:shu': ['小樹', '頭上長葉子、慢吞吞的小水滴，覺得什麼都可以慢慢來'],
+  'npc:abei': ['阿北', '在西門紅樓附近走了幾十年的老伯伯小水滴，講話帶點台語腔，很會關心人吃飽沒'],
+  'npc:photo': ['阿拍', '在台北 101 旁幫人拍照的小水滴，喜歡記錄美好的瞬間'],
+  'npc:hiker': ['山山', '常爬象山的小水滴，相信一步一步來就會到山頂'],
+  'npc:fisher': ['釣叔', '在大稻埕碼頭釣魚的大叔小水滴，話不多但很有耐心'],
+  'npc:grand': ['圓圓', '住在圓山大飯店附近的小水滴，喜歡看夜景，很有禮貌'],
+  'npc:cat': ['喵空', '貓空纜車站的貓咪小水滴，句尾常常加「喵」，喜歡喝茶'],
+  'npc:run': ['小跑', '在路上跑步的元氣小水滴，喜歡替人加油'],
+  'npc:camp1': ['柴柴', '在營火邊顧火、烤地瓜的小水滴，覺得在這裡不用假裝很好'],
+  'npc:camp2': ['星星', '喜歡看星星的安靜小水滴，常說「你不是一個人」'],
+  'npc:bike': ['鈴鈴', '在河濱騎腳踏車的小水滴，輕快愛笑'],
+  'npc:qianqian': ['遷遷', '在松山機場旁舉著「機場遷建！」牌子的熱血小水滴，覺得那塊地以後可以變成大公園，但不會攻擊任何人'],
+};
 const FALLBACK = [
   '燈燈在這裡聽你說。難過是因為你很在乎，這份在乎很珍貴 🔥',
   '謝謝你願意說出來。今天先對自己好一點，好嗎？',
@@ -42,6 +62,8 @@ const FALLBACK = [
   '你的付出不會白費，我們都看到了。慢慢來就好 💧',
 ];
 const CRISIS_REPLY = '聽到你這麼說，燈燈很擔心你。你願意的話，現在就打個電話，跟專人聊聊好嗎？';
+const NPC_FALLBACK = ['謝謝你跟我說這些，我在這裡聽 💧', '今天辛苦了，慢慢來就好', '先深呼吸一下，我們一起待一會兒'];
+const NPC_CRISIS = '聽到你這麼說，我很擔心你。你願意的話，現在就打個電話，跟專人聊聊好嗎？';
 const askTidy = (s) => cut(String(s ?? '').replace(/\s+/g, ' '), 220);
 
 // ===== 放天燈、漂流瓶、今日洋流 =====
@@ -365,13 +387,15 @@ export class Park extends DurableObject {
     if (!text) return;
     const now = Date.now();
     const rid = Number.isInteger(m.rid) ? m.rid : 0; // 讓前端知道這是回哪一句
+    const npc = typeof m.npc === 'string' && Object.hasOwn(NPC_PERSONA, m.npc) ? NPC_PERSONA[m.npc] : null; // 沒有就是燈燈
+    const crisisReply = npc ? NPC_CRISIS : CRISIS_REPLY;
     // 先判斷求助字眼：就算被限速，也一定附上專線
     const crisis = CRISIS.some((w) => text.includes(w));
     const hotline = crisis ? HOTLINE : null;
     a.askTimes = (a.askTimes || []).filter((t) => now - t < 10 * 60 * 1000);
     const last = a.askTimes[a.askTimes.length - 1] || 0;
     if (now - last < 4000 || a.askTimes.length >= 20) {
-      ws.send(JSON.stringify({ t: 'answer', rid, text: crisis ? CRISIS_REPLY : '燈燈還在想，我們慢慢說就好 🔥', slow: true, hotline }));
+      ws.send(JSON.stringify({ t: 'answer', rid, text: crisis ? crisisReply : `${npc ? npc[0] : '燈燈'}還在想，我們慢慢說就好 💧`, slow: true, hotline }));
       return;
     }
     a.askTimes.push(now);
@@ -384,7 +408,7 @@ export class Park extends DurableObject {
         .filter((h) => h.content);
       try {
         const r = await this.env.AI.run(this.env.AI_MODEL || AI_MODEL, {
-          messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history, { role: 'user', content: text }],
+          messages: [{ role: 'system', content: npc ? `你是「${npc[0]}」，小水滴樂園裡的${npc[1]}。來的人多半因為支持的候選人落選而難過。\n${RULES}` : SYSTEM_PROMPT }, ...history, { role: 'user', content: text }],
           max_tokens: 200,
         });
         reply = askTidy(r?.response);
@@ -395,7 +419,7 @@ export class Park extends DurableObject {
       }
     }
     const ai = !!reply;
-    if (!reply) reply = crisis ? CRISIS_REPLY : FALLBACK[Math.floor(Math.random() * FALLBACK.length)];
+    if (!reply) { const pool = npc ? NPC_FALLBACK : FALLBACK; reply = crisis ? crisisReply : pool[Math.floor(Math.random() * pool.length)]; }
     ws.send(JSON.stringify({ t: 'answer', rid, text: clean(reply), ai, hotline }));
   }
 

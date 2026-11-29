@@ -125,9 +125,9 @@
       return true;
     },
 
-    ask(text, history, rid) {
+    ask(text, history, rid, npc) {
       if (!this.online) return false;
-      this.ws.send(JSON.stringify({ t: 'ask', text, history, rid }));
+      this.ws.send(JSON.stringify({ t: 'ask', text, history, rid, npc: npc || undefined }));
       return true;
     },
 
