@@ -210,15 +210,18 @@ export class Park extends DurableObject {
     const text = cut(m.text, ASK_MAX);
     if (!text) return;
     const now = Date.now();
+    const rid = Number.isInteger(m.rid) ? m.rid : 0; // 讓前端知道這是回哪一句
+    // 先判斷求助字眼：就算被限速，也一定附上專線
+    const crisis = CRISIS.some((w) => text.includes(w));
+    const hotline = crisis ? HOTLINE : null;
     a.askTimes = (a.askTimes || []).filter((t) => now - t < 10 * 60 * 1000);
     const last = a.askTimes[a.askTimes.length - 1] || 0;
     if (now - last < 4000 || a.askTimes.length >= 20) {
-      ws.send(JSON.stringify({ t: 'answer', text: '燈燈還在想，我們慢慢說就好 🔥', slow: true }));
+      ws.send(JSON.stringify({ t: 'answer', rid, text: crisis ? CRISIS_REPLY : '燈燈還在想，我們慢慢說就好 🔥', slow: true, hotline }));
       return;
     }
     a.askTimes.push(now);
     ws.serializeAttachment(a);
-    const crisis = CRISIS.some((w) => text.includes(w));
 
     let reply = null;
     if (this.env.AI && (await this.useQuota(now))) {
@@ -239,7 +242,7 @@ export class Park extends DurableObject {
     }
     const ai = !!reply;
     if (!reply) reply = crisis ? CRISIS_REPLY : FALLBACK[Math.floor(Math.random() * FALLBACK.length)];
-    ws.send(JSON.stringify({ t: 'answer', text: clean(reply), ai, hotline: crisis ? HOTLINE : null }));
+    ws.send(JSON.stringify({ t: 'answer', rid, text: clean(reply), ai, hotline }));
   }
 
   // 每天（台灣時間）最多呼叫 AI 幾次，超過就用預設的溫暖回覆，不會產生費用
