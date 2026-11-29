@@ -47,3 +47,9 @@ npm run dev
 - 燈燈清楚標示是 AI，不扮演沈伯洋或任何真人，不評論政黨；伺服器不保存對話內容。
 - 提到想傷害自己等字眼時，伺服器一定會附上 1925 安心專線、1995 生命線、119。
 - 本機 `wrangler dev` 需要 Cloudflare 登入才能用 AI；沒登入時可以用不含 `ai` 設定的 wrangler 設定檔測試，燈燈會用預設回覆。
+
+## 部署
+
+合併到 `main` 後，Cloudflare Workers Builds 會自動建置並部署。如果沒有自動更新，請檢查：
+1. Cloudflare 後台 → Workers → droplet-park → 設定 → 建置：Git 存放庫已連上、正式分支是 `main`。
+2. GitHub → Settings → Applications → Cloudflare Workers and Pages：允許存取這個存放庫。
