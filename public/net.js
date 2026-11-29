@@ -85,6 +85,9 @@
         case 'visit':
           visit(m.quotes);
           break;
+        case 'answer':
+          if (window.Guardian) Guardian.onAnswer(m);
+          break;
         case 'notice':
           system(m.text);
           break;
@@ -94,6 +97,12 @@
     emote(kind, target, targetName) {
       if (!this.online) return false;
       this.ws.send(JSON.stringify({ t: 'emote', kind, target, targetName }));
+      return true;
+    },
+
+    ask(text, history) {
+      if (!this.online) return false;
+      this.ws.send(JSON.stringify({ t: 'ask', text, history }));
       return true;
     },
 

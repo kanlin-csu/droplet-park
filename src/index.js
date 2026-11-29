@@ -16,9 +16,33 @@ const BAD_WORDS = ['幹你娘', '操你媽', '去死', '三小', '智障', '腦�
 const clean = (s) => BAD_WORDS.reduce((t, w) => t.split(w).join('＊'.repeat([...w].length)), s);
 const cut = (s, n) => [...String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim()].slice(0, n).join('');
 // 保留名字：避免有人冒充沈伯洋本人、伯洋小水滴或樂園裡的散步小水滴
-const RESERVED = ['沈伯洋', '伯洋', 'puma', '粉絲致敬', '官方', '管理員', '暖暖', '阿浪', '小晴', '泡泡', '小樹', '阿北', '阿拍', '山山', '釣叔', '圓圓', '喵空', '小跑', '柴柴', '星星', '鈴鈴'];
+const RESERVED = ['沈伯洋', '伯洋', 'puma', '粉絲致敬', '官方', '管理員', '暖暖', '阿浪', '小晴', '泡泡', '小樹', '阿北', '阿拍', '山山', '釣叔', '圓圓', '喵空', '小跑', '柴柴', '星星', '鈴鈴', '燈燈'];
 const isReserved = (name) => RESERVED.some((w) => name.toLowerCase().includes(w));
 const MAX_PER_IP = 5;
+// ===== 營火邊的 AI 陪伴者「燈燈」 =====
+const ASK_MAX = 120;
+const AI_MODEL = '@cf/google/gemma-3-12b-it';
+const AI_DAILY_CAP = 300; // 免費額度每天 10,000 neurons，一次對話大約 20～30
+// 提到這些字，不管 AI 有沒有回應，伺服器一定附上求助專線
+const CRISIS = ['想死', '不想活', '自殺', '輕生', '結束生命', '活不下去', '傷害自己', '割腕', '跳樓', '了結自己', '去死', '消失就好'];
+const HOTLINE = '如果你很難受，現在就可以打 1925 安心專線（24 小時、免費），或 1995 生命線；有立即危險請打 119。你不是一個人 🫂';
+const SYSTEM_PROMPT = `你是「燈燈」，小水滴樂園營火邊的 AI 陪伴者。來的人多半因為支持的候選人落選而難過。
+規則：
+- 一律用台灣繁體中文，口語、溫暖、簡短，每次不超過 80 個字。
+- 先聽、先接住對方的感受，再輕輕回應。不說教、不給診斷或醫療建議。
+- 你是 AI，不是真人。絕對不假裝是沈伯洋或任何真實人物，也不替任何人發言或轉述他們沒說過的話。
+- 不評論、不攻擊任何政黨或政治人物，不討論作票或陰謀論；可以肯定對方的參與和付出。
+- 如果對方提到想傷害自己或不想活，溫柔關心，請他撥 1925 安心專線或 1995 生命線，緊急時打 119。
+- 不要詢問姓名、電話、住址等個人資料。`;
+const FALLBACK = [
+  '燈燈在這裡聽你說。難過是因為你很在乎，這份在乎很珍貴 🔥',
+  '謝謝你願意說出來。今天先對自己好一點，好嗎？',
+  '先在營火邊坐一下吧，不用急著好起來 🌙',
+  '你的付出不會白費，我們都看到了。慢慢來就好 💧',
+];
+const CRISIS_REPLY = '聽到你這麼說，燈燈很擔心你。你願意的話，現在就打個電話，跟專人聊聊好嗎？';
+const askTidy = (s) => cut(String(s ?? '').replace(/\s+/g, ' '), 220);
+
 const num = (v, lo, hi) => (Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : lo);
 
 export default {
@@ -87,7 +111,7 @@ export class Park extends DurableObject {
   }
 
   async webSocketMessage(ws, raw) {
-    if (typeof raw !== 'string' || raw.length > 1000) return;
+    if (typeof raw !== 'string' || raw.length > 4000) return;
     let m;
     try { m = JSON.parse(raw); } catch { return; }
     const a = ws.deserializeAttachment() || {};
@@ -120,6 +144,7 @@ export class Park extends DurableObject {
     }
 
     if (m.t === 'emote') return this.emote(ws, a, m);
+    if (m.t === 'ask') return this.ask(ws, a, m);
 
     if (m.t === 'chat') {
       const text = clean(cut(m.text, CHAT_MAX));
@@ -178,6 +203,54 @@ export class Park extends DurableObject {
       }
     }
     this.broadcast({ t: 'emote', id: a.id, name: a.name, kind: m.kind, target, targetName });
+  }
+
+  // 跟燈燈一對一說話：只回給問的人，不存對話內容
+  async ask(ws, a, m) {
+    const text = cut(m.text, ASK_MAX);
+    if (!text) return;
+    const now = Date.now();
+    a.askTimes = (a.askTimes || []).filter((t) => now - t < 10 * 60 * 1000);
+    const last = a.askTimes[a.askTimes.length - 1] || 0;
+    if (now - last < 4000 || a.askTimes.length >= 20) {
+      ws.send(JSON.stringify({ t: 'answer', text: '燈燈還在想，我們慢慢說就好 🔥', slow: true }));
+      return;
+    }
+    a.askTimes.push(now);
+    ws.serializeAttachment(a);
+    const crisis = CRISIS.some((w) => text.includes(w));
+
+    let reply = null;
+    if (this.env.AI && (await this.useQuota(now))) {
+      const history = (Array.isArray(m.history) ? m.history : []).slice(-6)
+        .map((h) => ({ role: h?.r === 'a' ? 'assistant' : 'user', content: cut(h?.c, 220) }))
+        .filter((h) => h.content);
+      try {
+        const r = await this.env.AI.run(this.env.AI_MODEL || AI_MODEL, {
+          messages: [{ role: 'system', content: SYSTEM_PROMPT }, ...history, { role: 'user', content: text }],
+          max_tokens: 200,
+        });
+        reply = askTidy(r?.response);
+        // 保險：AI 如果自稱是真人，就不用這句
+        if (/我(就)?是.{0,3}(沈伯洋|伯洋|puma)/i.test(reply)) reply = null;
+      } catch (e) {
+        console.log('AI 失敗', e?.message);
+      }
+    }
+    const ai = !!reply;
+    if (!reply) reply = crisis ? CRISIS_REPLY : FALLBACK[Math.floor(Math.random() * FALLBACK.length)];
+    ws.send(JSON.stringify({ t: 'answer', text: clean(reply), ai, hotline: crisis ? HOTLINE : null }));
+  }
+
+  // 每天（台灣時間）最多呼叫 AI 幾次，超過就用預設的溫暖回覆，不會產生費用
+  async useQuota(now) {
+    const day = new Date(now + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    const cap = Number(this.env.AI_DAILY_CAP) || AI_DAILY_CAP;
+    const u = (await this.ctx.storage.get('aiUsage')) || {};
+    const n = u.day === day ? u.n : 0;
+    if (n >= cap) return false;
+    await this.ctx.storage.put('aiUsage', { day, n: n + 1 });
+    return true;
   }
 
   async webSocketClose(ws) { this.leave(ws); }

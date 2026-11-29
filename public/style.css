@@ -179,3 +179,25 @@ button:active { transform: translate(3px, 3px); box-shadow: none; }
 #nameMenu b { font-weight: 400; }
 #nameMenu button { font-size: 14px; padding: 6px 10px; background: #fff; color: var(--ink); text-align: left; }
 #chatLog .muted { display: none; }
+
+/* ===== 營火邊的 AI 陪伴者 ===== */
+#talkBtn {
+  position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 5;
+  background: #ffb347; color: var(--ink); font-size: 16px; padding: 8px 16px;
+}
+#talkBtn[hidden], #aiPanel[hidden] { display: none; }
+.ai-card { width: min(460px, 100%); display: flex; flex-direction: column; gap: 8px; }
+.ai-card h2 { margin: 0; font-weight: 400; font-size: 22px; }
+.ai-card .hint { margin: 0; }
+#aiLog {
+  height: min(40vh, 300px); overflow-y: auto; background: #fffaf0;
+  border: 3px solid var(--ink); padding: 8px; display: flex; flex-direction: column; gap: 6px;
+}
+#aiLog .u, #aiLog .a, #aiLog .h { text-align: left; padding: 6px 10px; max-width: 85%; line-height: 1.5; border: 2px solid var(--ink); }
+#aiLog .u { align-self: flex-end; background: #d6f0ff; }
+#aiLog .a { align-self: flex-start; background: #ffe2b8; }
+#aiLog .h { align-self: stretch; max-width: none; background: #fff3c4; font-weight: bold; }
+#aiLog .wait { opacity: .6; }
+#aiForm { display: flex; gap: 6px; }
+#aiForm input { flex: 1; width: 0; }
+.ai-help { color: #b23a48 !important; }
