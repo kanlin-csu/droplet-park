@@ -87,12 +87,12 @@
       return true;
     },
 
-    // 每 100ms 最多送一次位置
+    // 每 200ms 最多送一次位置（省 Cloudflare 免費額度，畫面靠內插保持順暢）
     tick(now) {
       if (!this.online) return;
       const me = this.me, s = this.lastSent;
-      const changed = Math.abs(me.x - s.x) > 1 || Math.abs(me.y - s.y) > 1 || me.moving !== s.moving;
-      if (!changed || now - s.at < 100) return;
+      const changed = Math.abs(me.x - s.x) > 3 || Math.abs(me.y - s.y) > 3 || me.moving !== s.moving;
+      if (!changed || now - s.at < 200) return;
       this.ws.send(JSON.stringify({ t: 'move', x: Math.round(me.x), y: Math.round(me.y), facing: me.facing, moving: me.moving }));
       Object.assign(s, { x: me.x, y: me.y, moving: me.moving, at: now });
     },

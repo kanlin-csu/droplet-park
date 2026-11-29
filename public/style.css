@@ -103,3 +103,22 @@ button:active { transform: translateY(1px); }
     max-height: 18vh; font-size: 13px;
   }
 }
+
+/* ===== 點陣風外觀 ===== */
+html, body { font-family: "DotGothic16", "Noto Sans TC", "PingFang TC", sans-serif; }
+#world { image-rendering: pixelated; }
+#preview { width: 160px; height: 150px; image-rendering: pixelated; }
+.card, #me, #online, #topbar .help, #chatLog, input, button, #tip {
+  border-radius: 0;
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 rgba(18,50,63,.85);
+}
+.card { box-shadow: 6px 6px 0 var(--ink); }
+.card h1 { font-weight: 400; letter-spacing: 4px; }
+#me { font-weight: 400; }
+input:focus { border-color: var(--accent); }
+button { box-shadow: 3px 3px 0 var(--ink); }
+button:active { transform: translate(3px, 3px); box-shadow: none; }
+#stick { border-radius: 0; border: 3px solid rgba(18,50,63,.7); }
+#knob { border-radius: 0; border: 3px solid var(--ink); }
+#tip { border-color: #fff; }
