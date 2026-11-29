@@ -14,6 +14,7 @@ const QUOTE_COUNT = 19; // 對應 public/quotes.js 的語錄數量
 const EMOTES = ['hug', 'pat', 'heart', 'cheer'];
 const BAD_WORDS = ['幹你娘', '操你媽', '去死', '三小', '智障', '腦殘', '白痴', '垃圾'];
 const clean = (s) => BAD_WORDS.reduce((t, w) => t.split(w).join('＊'.repeat([...w].length)), s);
+const PIC_RE = /^[df][0-9a-f.]{480}$/;
 const cut = (s, n) => [...String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim()].slice(0, n).join('');
 // 保留名字：避免有人冒充沈伯洋本人、伯洋小水滴或樂園裡的散步小水滴
 const RESERVED = ['沈伯洋', '伯洋', 'puma', '粉絲致敬', '官方', '管理員', '暖暖', '阿浪', '小晴', '泡泡', '小樹', '阿北', '阿拍', '山山', '釣叔', '圓圓', '喵空', '小跑', '柴柴', '星星', '鈴鈴', '燈燈'];
@@ -123,7 +124,8 @@ export class Park extends DurableObject {
       const p = {
         id: crypto.randomUUID().slice(0, 8), name, ip: a.ip,
         x: num(m.x, 0, WORLD.W), y: num(m.y, 0, WORLD.H), facing: 1, moving: false,
-        chatTimes: [], title: m.title === true, // 完成任務冊的「洋流守護者」稱號
+        chatTimes: [], title: m.title === true,
+        pic: typeof m.pic === 'string' && PIC_RE.test(m.pic) ? m.pic : null, // 自訂圖片：瀏覽器縮好的 20x24 點陣字串 // 完成任務冊的「洋流守護者」稱號
       };
       ws.serializeAttachment(p);
       ws.send(JSON.stringify({ t: 'welcome', id: p.id, name: p.name, players: this.players().filter((q) => q.id !== p.id), history: await this.loadHistory() }));
@@ -276,5 +278,5 @@ export class Park extends DurableObject {
 }
 
 function publicPlayer(p) { // 不把 IP 傳給別人
-  return { id: p.id, name: p.name, x: p.x, y: p.y, facing: p.facing, moving: p.moving, title: !!p.title };
+  return { id: p.id, name: p.name, x: p.x, y: p.y, facing: p.facing, moving: p.moving, title: !!p.title, pic: p.pic || null };
 }

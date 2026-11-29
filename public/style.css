@@ -246,3 +246,9 @@ button:active { transform: translate(3px, 3px); box-shadow: none; }
 #qBookList a { color: var(--muted); font-size: 12px; }
 #qClose, #qFire { margin-top: 10px; }
 .quest-card .hint { text-align: center; }
+
+/* 自訂圖片 */
+#picRow { display: flex; gap: 6px; justify-content: center; align-items: center; margin: 4px 0 8px; }
+#picRow button, #picRow select { font: inherit; font-size: 14px; padding: 4px 10px; }
+#picClear { padding: 4px 8px; }
+#picHint { margin: 0 0 8px; font-size: 12px; }

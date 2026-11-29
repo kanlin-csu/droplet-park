@@ -20,6 +20,16 @@
       <h1>小水滴樂園</h1>
       <p class="sub">每一滴小水滴聚在一起，就是洋流。</p>
       <canvas id="preview" width="160" height="150"></canvas>
+      <div id="picRow">
+        <button id="picBtn" type="button">🖼️ 用自己的圖片</button>
+        <select id="picMode" aria-label="圖片樣式" hidden>
+          <option value="d">水滴形</option>
+          <option value="f">完整圖</option>
+        </select>
+        <button id="picClear" type="button" hidden title="改回原本的小水滴">✕</button>
+        <input id="picFile" type="file" accept="image/*" hidden>
+      </div>
+      <p class="hint" id="picHint" hidden>圖片只在你的瀏覽器裡縮成 20×24 的像素圖，原圖不會上傳。請用自己畫的或有權使用的圖，不要用別人的照片。</p>
       <form id="joinForm" autocomplete="off">
         <input id="nameInput" maxlength="12" placeholder="輸入你的代號" required>
         <button type="submit">走進樂園</button>
