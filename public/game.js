@@ -219,13 +219,20 @@
     ctx.font = `14px ${FONT}`;
     ctx.fillStyle = INK;
     ctx.fillText(p.name, x0 + 5 + tw + 4 + nw / 2, y + 1);
+    if (p.title) { // 完成任務冊的稱號
+      ctx.font = `11px ${FONT}`;
+      const rw = ctx.measureText('🌊 洋流守護者').width + 12;
+      pixelBox(p.x - rw / 2, y - 29, rw, 17, '#ffd54f', INK);
+      ctx.fillStyle = INK;
+      ctx.fillText('🌊 洋流守護者', p.x, y - 20);
+    }
 
     if (p.bubble && t < p.bubbleUntil) {
       ctx.font = `16px ${FONT}`;
       const lines = wrap(p.bubble, 220);
       const lh = 21, bw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 24;
       const bh = lines.length * lh + 16;
-      const by = y - 20 - bh;
+      const by = y - (p.title ? 38 : 20) - bh;
       ctx.globalAlpha = Math.min(1, (p.bubbleUntil - t) / 400);
       pixelBox(p.x - bw / 2, by, bw, bh, '#ffffff', INK);
       ctx.fillStyle = INK;

@@ -1,0 +1,182 @@
+// 小水滴樂園：任務冊（台北集章、寶箱、安慰、燈燈、營火），全部完成有驚喜
+// 進度只存在自己的瀏覽器（localStorage），不花伺服器額度
+(function () {
+  const $ = (id) => document.getElementById(id);
+  const KEY = 'droplet:quests';
+  const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
+  const st = Object.assign({ stamps: [], comforted: [], talked: false, fireSec: 0, cleared: [], done: false }, load());
+  const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* 無痕模式時忽略 */ } };
+
+  const STAMPS = [
+    ['tw101', '台北 101'], ['elephant', '象山'], ['grand', '圓山大飯店'], ['redhouse', '西門紅樓'],
+    ['pier', '大稻埕碼頭'], ['maokong', '貓空纜車'], ['campfire', '大安森林公園'],
+  ];
+  const totalChests = () => (window.QUOTES ? QUOTES.items.length : 19);
+  const chestsFound = () => { try { return JSON.parse(localStorage.getItem('droplet:found') || '[]').length; } catch { return 0; } };
+
+  const QUESTS = [
+    { id: 'stamps', title: '🗺️ 台北集章', hint: '走到七個地標，各蓋一個章', have: () => st.stamps.length, need: STAMPS.length },
+    { id: 'chests', title: '📜 找齊金句寶箱', hint: '地圖上發光的寶箱', have: () => Math.min(chestsFound(), totalChests()), need: totalChests() },
+    { id: 'comfort', title: '🤗 安慰三滴小水滴', hint: '對三位不同的小水滴抱抱、拍拍、比心或加油', have: () => st.comforted.length, need: 3 },
+    { id: 'talk', title: '🔥 跟燈燈說說話', hint: '營火邊的 AI 陪伴者', have: () => (st.talked ? 1 : 0), need: 1 },
+    { id: 'fire', title: '🪵 在營火邊坐一分鐘', hint: '什麼都不做也沒關係', have: () => Math.min(60, Math.floor(st.fireSec)), need: 60 },
+  ];
+  const isDone = (q) => q.have() >= q.need;
+  const allDone = () => QUESTS.every(isDone);
+
+  // ---- 提示訊息 ----
+  const toast = $('toast');
+  let toastTimer = 0;
+  function show(text, ms = 3500) {
+    toast.textContent = text;
+    toast.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { toast.hidden = true; }, ms);
+  }
+
+  // ---- 煙火（只有自己看得到） ----
+  const parts = [];
+  let showUntil = 0, nextBurst = 0;
+  const COLORS = ['#ffd54f', '#ff8a65', '#4fc3f7', '#f06292', '#aed581', '#ffffff', '#b39ddb'];
+  function burst(x, y, n, speed) {
+    const col = COLORS[Math.floor(Math.random() * COLORS.length)];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2, v = speed * (0.7 + Math.random() * 0.5);
+      parts.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v, born: performance.now(), life: 1100 + Math.random() * 500, col });
+    }
+  }
+  function fireworks(seconds) {
+    showUntil = performance.now() + seconds * 1000;
+    nextBurst = 0;
+  }
+  function sparkle() { // 完成一項任務：自己頭上小小的星星
+    const me = Game.me;
+    if (me) burst(World.A(me.x), World.A(me.y) - 30, 14, 18);
+  }
+  let lastT = 0;
+  Game.overlays.push((ctx, t, now) => {
+    const dt = lastT ? Math.min(0.05, (now - lastT) / 1000) : 0;
+    lastT = now;
+    const me = Game.me;
+    if (me && now < showUntil && now > nextBurst) {
+      nextBurst = now + 450 + Math.random() * 400;
+      burst(World.A(me.x) + Math.round((Math.random() - 0.5) * 140), World.A(me.y) - 70 - Math.round(Math.random() * 50), 26, 34);
+    }
+    for (let i = parts.length - 1; i >= 0; i--) {
+      const p = parts[i];
+      const k = (now - p.born) / p.life;
+      if (k >= 1) { parts.splice(i, 1); continue; }
+      p.vy += 22 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+      p.vx *= 0.985; p.vy *= 0.985;
+      ctx.globalAlpha = 1 - k * k;
+      ctx.fillStyle = p.col;
+      const s = k < 0.5 ? 2 : 1;
+      ctx.fillRect(Math.round(p.x), Math.round(p.y), s, s);
+    }
+    ctx.globalAlpha = 1;
+  });
+
+  // ---- 進度追蹤 ----
+  window.addEventListener('droplet:comfort', (e) => {
+    const id = e.detail && e.detail.id;
+    if (id && !st.comforted.includes(id) && st.comforted.length < 3) { st.comforted.push(id); save(); check(); }
+  });
+  window.addEventListener('droplet:talk', () => { if (!st.talked) { st.talked = true; save(); check(); } });
+
+  let lastFrame = 0, lastSave = 0;
+  Game.beforeFrame.push((t, now) => {
+    const dt = lastFrame ? Math.min(0.1, (now - lastFrame) / 1000) : 0;
+    lastFrame = now;
+    const me = Game.me;
+    if (!me) return;
+    if (st.done) me.title = true;
+    for (const [key, name] of STAMPS) {
+      const p = World.PLACES[key];
+      if (!st.stamps.includes(key) && Math.hypot(me.x - p.x, me.y - p.y) < 200) {
+        st.stamps.push(key); save();
+        show(`🗺️ 蓋章：${name}（${st.stamps.length} / ${STAMPS.length}）`);
+        check();
+      }
+    }
+    if (st.fireSec < 60 && Math.hypot(me.x - World.CAMPFIRE.x, me.y - World.CAMPFIRE.y) < 230) {
+      st.fireSec += dt;
+      if (now - lastSave > 3000 || st.fireSec >= 60) { lastSave = now; save(); }
+      if (st.fireSec >= 60) check();
+    }
+  });
+  setInterval(() => { if (Game.me) check(); }, 1500); // 寶箱數量從寶箱那邊的紀錄讀
+
+  function check() {
+    for (const q of QUESTS) {
+      if (isDone(q) && !st.cleared.includes(q.id)) {
+        st.cleared.push(q.id); save();
+        show(`✅ 任務完成：${q.title}`);
+        sparkle();
+      }
+    }
+    if (!st.done && allDone()) {
+      st.done = true; save();
+      if (Game.me) Game.me.title = true;
+      Net.title();
+      setTimeout(() => {
+        show('🎆 任務冊全部完成！你是「洋流守護者」了', 6000);
+        fireworks(14);
+        Net.system('🌊 你完成了任務冊：名牌多了「洋流守護者」，金句冊也打開了。謝謝你一路走到這裡。');
+      }, 1200);
+    }
+    updateButton();
+  }
+
+  // ---- 任務冊畫面 ----
+  const btn = $('questBtn'), modal = $('questModal'), list = $('qList'), book = $('qBook'), bookList = $('qBookList');
+  function updateButton() {
+    btn.textContent = st.done ? '📖 任務冊 🌊' : `📖 任務 ${QUESTS.filter(isDone).length} / ${QUESTS.length}`;
+  }
+  function render() {
+    list.innerHTML = '';
+    for (const q of QUESTS) {
+      const li = document.createElement('li');
+      if (isDone(q)) li.className = 'done';
+      const h = document.createElement('b');
+      h.textContent = (isDone(q) ? '✅ ' : '') + q.title;
+      const p = document.createElement('span');
+      p.textContent = `${q.hint}（${Math.min(q.have(), q.need)} / ${q.need}${q.id === 'fire' ? ' 秒' : ''}）`;
+      li.append(h, p);
+      if (q.id === 'stamps') {
+        const row = document.createElement('div');
+        row.className = 'stamps';
+        for (const [key, name] of STAMPS) {
+          const s = document.createElement('i');
+          s.textContent = name;
+          if (st.stamps.includes(key)) s.className = 'got';
+          row.append(s);
+        }
+        li.append(row);
+      }
+      list.append(li);
+    }
+    book.hidden = !st.done;
+    $('qLocked').hidden = st.done;
+    if (st.done && window.QUOTES) {
+      bookList.innerHTML = '';
+      let found = [];
+      try { found = JSON.parse(localStorage.getItem('droplet:found') || '[]'); } catch { /* 忽略 */ }
+      for (const i of [...found].sort((a, b) => a - b)) {
+        const q = QUOTES.items[i];
+        if (!q) continue;
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.href = q.url; a.target = '_blank'; a.rel = 'noopener';
+        a.textContent = `（${q.source}）`;
+        li.append(document.createTextNode(`「${q.text}」`), a);
+        bookList.append(li);
+      }
+    }
+  }
+  btn.addEventListener('click', () => { render(); modal.hidden = false; if (Game.me) Game.me.tx = Game.me.ty = null; });
+  $('qClose').addEventListener('click', () => { modal.hidden = true; });
+  $('qFire').addEventListener('click', () => { modal.hidden = true; fireworks(10); });
+  updateButton();
+
+  window.Quests = { done: () => st.done, check };
+})();
