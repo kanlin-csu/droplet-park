@@ -322,7 +322,10 @@
   const sug = $('mentionList');
   function names() {
     const out = [];
-    for (const p of Game.players.values()) if (p !== Game.me && !p.visitor) out.push(p.name);
+    // 真人玩家排前面，散步小水滴排後面（建議清單最多只顯示 6 個）
+    const ps = [...Game.players.values()].filter((p) => p !== Game.me && !p.visitor);
+    ps.sort((a, b) => (a.npc ? 1 : 0) - (b.npc ? 1 : 0));
+    for (const p of ps) out.push(p.name);
     return [...new Set(out)];
   }
   function refreshSuggest() {
