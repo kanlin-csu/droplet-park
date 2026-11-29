@@ -33,15 +33,32 @@
     <div id="topbar">
       <span id="me"></span>
       <span id="online"></span>
+      <span id="chestCount"></span>
       <span class="help">方向鍵 / WASD 移動，或點地面走過去</span>
     </div>
     <div id="chatLog" aria-live="polite"></div>
     <div id="stick" aria-label="移動搖桿"><div id="knob"></div></div>
     <div id="tip">用手指點地面，小水滴就會走過去<br>也可以用左下角的搖桿</div>
+    <div id="toast" hidden></div>
+    <div id="bottom">
+      <div id="mentionList" hidden></div>
+      <div id="emoteBar" aria-label="安慰動作"></div>
     <form id="chatForm" autocomplete="off">
-      <input id="chatInput" maxlength="80" placeholder="說點什麼…（Enter 送出）">
+      <input id="chatInput" maxlength="80" placeholder="說點什麼…（打 @ 可以提到別人）">
       <button type="submit">說</button>
     </form>
+    </div>
+  </div>
+
+  <!-- 金句寶箱 -->
+  <div id="quoteModal" class="overlay" hidden>
+    <div class="card quote-card">
+      <h2>📜 金句寶箱</h2>
+      <p id="qmText"></p>
+      <a id="qmSource" target="_blank" rel="noopener"></a>
+      <p id="qmProgress" class="hint"></p>
+      <button id="qmClose" type="button">收下</button>
+    </div>
   </div>
 
   <script src="avatar.js"></script>
@@ -49,5 +66,6 @@
   <script src="game.js"></script>
   <script src="quotes.js"></script>
   <script src="net.js"></script>
+  <script src="interact.js"></script>
 </body>
 </html>

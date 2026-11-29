@@ -8,9 +8,10 @@ const HISTORY = 40;
 const WORLD = { W: 2400, H: 1600 };
 // 伯洋小水滴多久出現一次（毫秒）
 const VISIT_MIN = 3 * 60 * 1000, VISIT_MAX = 8 * 60 * 1000;
-const QUOTE_COUNT = 8; // 對應 public/quotes.js 的語錄數量
+const QUOTE_COUNT = 19; // 對應 public/quotes.js 的語錄數量
 
 // 很簡單的髒話過濾，之後可以再補
+const EMOTES = ['hug', 'pat', 'heart', 'cheer'];
 const BAD_WORDS = ['幹你娘', '操你媽', '去死', '三小', '智障', '腦殘', '白痴', '垃圾'];
 const clean = (s) => BAD_WORDS.reduce((t, w) => t.split(w).join('＊'.repeat([...w].length)), s);
 const cut = (s, n) => [...String(s ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim()].slice(0, n).join('');
@@ -97,6 +98,8 @@ export class Park extends DurableObject {
       return;
     }
 
+    if (m.t === 'emote') return this.emote(ws, a, m);
+
     if (m.t === 'chat') {
       const text = clean(cut(m.text, CHAT_MAX));
       if (!text) return;
@@ -134,6 +137,26 @@ export class Park extends DurableObject {
     }
     this.broadcast({ t: 'visit', quotes: picks, seed: Math.floor(Math.random() * 1e6) });
     await this.scheduleVisit();
+  }
+
+  emote(ws, a, m) {
+    if (!EMOTES.includes(m.kind)) return;
+    const now = Date.now();
+    if (now - (a.lastEmote || 0) < 1500) return;
+    a.lastEmote = now;
+    ws.serializeAttachment(a);
+    let target = null, targetName = null;
+    if (typeof m.target === 'string' && m.target.length <= 24) {
+      if (m.target.startsWith('npc:') || m.target === 'boyang') {
+        target = m.target; targetName = clean(cut(m.targetName, NAME_MAX)) || null;
+      } else {
+        for (const w of this.ctx.getWebSockets()) {
+          const b = w.deserializeAttachment();
+          if (b?.id === m.target) { target = b.id; targetName = b.name; break; }
+        }
+      }
+    }
+    this.broadcast({ t: 'emote', id: a.id, name: a.name, kind: m.kind, target, targetName });
   }
 
   async webSocketClose(ws) { this.leave(ws); }
