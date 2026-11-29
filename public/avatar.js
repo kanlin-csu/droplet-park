@@ -1,6 +1,6 @@
-// 小水滴角色：同一個代號永遠產生同一滴小水滴
+// 小水滴角色（點陣版）：同一個代號永遠產生同一滴小水滴
+// 所有座標都是「點陣格」，1 格 = 畫面上 3 個像素
 (function () {
-  // FNV-1a 雜湊，讓代號穩定對應到外觀
   function hash(str) {
     let h = 2166136261;
     for (const ch of str) {
@@ -9,8 +9,6 @@
     }
     return h >>> 0;
   }
-
-  // 用雜湊當種子的亂數
   function rng(seed) {
     let s = seed || 1;
     return () => {
@@ -26,174 +24,168 @@
 
   function makeLook(name) {
     const r = rng(hash(name.trim() || '小水滴'));
-    const hue = Math.floor(r() * 360);
     return {
-      hue,
+      hue: Math.floor(r() * 360),
       sat: 55 + Math.floor(r() * 30),
       light: 55 + Math.floor(r() * 12),
       accessory: ACCESSORIES[Math.floor(r() * ACCESSORIES.length)],
       accHue: Math.floor(r() * 360),
       eyes: EYES[Math.floor(r() * EYES.length)],
       blush: r() > 0.3,
-      size: 0.92 + r() * 0.16,
     };
   }
 
-  function dropletPath(ctx, s) {
-    ctx.beginPath();
-    ctx.moveTo(0, -30 * s);
-    ctx.bezierCurveTo(10 * s, -16 * s, 22 * s, -4 * s, 22 * s, 8 * s);
-    ctx.bezierCurveTo(22 * s, 22 * s, 12 * s, 30 * s, 0, 30 * s);
-    ctx.bezierCurveTo(-12 * s, 30 * s, -22 * s, 22 * s, -22 * s, 8 * s);
-    ctx.bezierCurveTo(-22 * s, -4 * s, -10 * s, -16 * s, 0, -30 * s);
-    ctx.closePath();
-  }
+  // 小水滴本體 16x18：O 外框、D 暗面、B 本色、L 亮面、W 反光
+  const BODY = [
+    '.......OO.......',
+    '......OLBO......',
+    '......OLBO......',
+    '.....OLBBBO.....',
+    '....OLBBBBBO....',
+    '...OLWBBBBBBO...',
+    '...OLWBBBBBBO...',
+    '..OLLBBBBBBBBO..',
+    '..OLBBBBBBBBBO..',
+    '.OLBBBBBBBBBBBO.',
+    '.OLBBBBBBBBBBBO.',
+    '.OBBBBBBBBBBBBO.',
+    '.OBBBBBBBBBBBBO.',
+    '.ODBBBBBBBBBBDO.',
+    '..ODBBBBBBBBDO..',
+    '...ODDBBBBDDO...',
+    '....OODDDDOO....',
+    '......OOOO......',
+  ];
+  const SW = 20, SH = 24, BX = 2, BY = 5; // 精靈圖大小與本體位置
+  const INK = '#1d2b33';
 
-  // 在 (x, y) 畫一滴小水滴，y 是腳底位置
-  function draw(ctx, look, x, y, opts = {}) {
-    const t = opts.time || 0;
-    const moving = opts.moving;
-    const facing = opts.facing || 1;
-    const s = (opts.scale || 1) * look.size;
-    const bob = moving ? Math.abs(Math.sin(t * 10)) * 4 * s : Math.sin(t * 2) * 1.2 * s;
-    const squash = moving ? 1 + Math.sin(t * 20) * 0.03 : 1;
-
-    // 影子
-    ctx.save();
-    ctx.fillStyle = 'rgba(0,0,0,.18)';
-    ctx.beginPath();
-    ctx.ellipse(x, y, 18 * s, 5 * s, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    ctx.save();
-    ctx.translate(x, y - 30 * s - bob);
-    ctx.scale(squash, 2 - squash);
-
-    const base = `hsl(${look.hue} ${look.sat}% ${look.light}%)`;
-    const dark = `hsl(${look.hue} ${look.sat}% ${look.light - 22}%)`;
-    const grad = ctx.createLinearGradient(-20 * s, -30 * s, 20 * s, 30 * s);
-    grad.addColorStop(0, `hsl(${look.hue} ${look.sat}% ${look.light + 18}%)`);
-    grad.addColorStop(1, base);
-
-    dropletPath(ctx, s);
-    ctx.fillStyle = grad;
-    ctx.fill();
-    ctx.lineWidth = 2.5 * s;
-    ctx.strokeStyle = dark;
-    ctx.stroke();
-
-    // 反光
-    ctx.fillStyle = 'rgba(255,255,255,.7)';
-    ctx.beginPath();
-    ctx.ellipse(-10 * s, -2 * s, 3.5 * s, 7 * s, 0.4, 0, Math.PI * 2);
-    ctx.fill();
+  const cache = new Map();
+  function sprite(look, facing) {
+    const key = JSON.stringify(look) + facing;
+    if (cache.has(key)) return cache.get(key);
+    const c = document.createElement('canvas');
+    c.width = SW; c.height = SH;
+    const g = c.getContext('2d');
+    const px = (x, y, col) => { g.fillStyle = col; g.fillRect(x, y, 1, 1); };
+    const { hue: h, sat: s, light: l } = look;
+    const pal = {
+      O: `hsl(${h} ${s}% ${Math.max(12, l - 38)}%)`,
+      D: `hsl(${h} ${s}% ${l - 12}%)`,
+      B: `hsl(${h} ${s}% ${l}%)`,
+      L: `hsl(${h} ${s}% ${Math.min(92, l + 16)}%)`,
+      W: '#ffffff',
+    };
+    if (look.accessory === 'beanie' || look.accessory === 'bow' || look.accessory === 'headphones') {
+      // 先畫在身體後面的部分
+    }
+    BODY.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) if (row[x] !== '.') px(BX + x, BY + y, pal[row[x]]);
+    });
 
     // 臉
-    const fx = facing * 3 * s;
-    ctx.fillStyle = '#1d2b33';
-    ctx.strokeStyle = '#1d2b33';
-    ctx.lineWidth = 2.2 * s;
-    ctx.lineCap = 'round';
-    const ex = 7 * s, ey = 8 * s;
-    for (const side of [-1, 1]) {
-      const cx = fx + side * ex;
-      if (look.eyes === 'happy') {
-        ctx.beginPath(); ctx.arc(cx, ey + 1 * s, 3 * s, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-      } else if (look.eyes === 'sleepy') {
-        ctx.beginPath(); ctx.moveTo(cx - 3 * s, ey); ctx.lineTo(cx + 3 * s, ey); ctx.stroke();
-      } else {
-        ctx.beginPath(); ctx.arc(cx, ey, 2.8 * s, 0, Math.PI * 2); ctx.fill();
-        if (look.eyes === 'sparkle') {
-          ctx.fillStyle = '#fff';
-          ctx.beginPath(); ctx.arc(cx + 1 * s, ey - 1 * s, 1 * s, 0, Math.PI * 2); ctx.fill();
-          ctx.fillStyle = '#1d2b33';
-        }
+    const sh = facing === 1 ? 1 : -1;
+    const ey = BY + 10;
+    const eyeXs = [BX + 5 + (sh > 0 ? 1 : 0), BX + 10 + (sh > 0 ? 1 : 0) - 1];
+    for (const ex of eyeXs) {
+      switch (look.eyes) {
+        case 'happy': px(ex, ey, INK); px(ex - 1, ey + 1, INK); px(ex + 1, ey + 1, INK); break;
+        case 'sleepy': px(ex, ey + 1, INK); px(ex + 1, ey + 1, INK); break;
+        case 'sparkle': px(ex, ey, '#fff'); px(ex + 1, ey, INK); px(ex, ey + 1, INK); px(ex + 1, ey + 1, INK); break;
+        default: px(ex, ey, INK); px(ex, ey + 1, INK);
       }
     }
-    // 嘴巴
-    ctx.beginPath();
-    ctx.arc(fx, 13 * s, 3 * s, 0.15 * Math.PI, 0.85 * Math.PI);
-    ctx.stroke();
-    // 腮紅
+    const mx = BX + 7 + (sh > 0 ? 1 : 0);
+    px(mx - 1, ey + 3, INK); px(mx, ey + 4, INK); px(mx + 1, ey + 4, INK); px(mx + 2, ey + 3, INK);
     if (look.blush) {
-      ctx.fillStyle = 'rgba(255,120,140,.45)';
-      for (const side of [-1, 1]) {
-        ctx.beginPath(); ctx.ellipse(fx + side * 13 * s, 14 * s, 3.5 * s, 2.2 * s, 0, 0, Math.PI * 2); ctx.fill();
-      }
+      const pink = 'rgba(255,110,140,.75)';
+      px(eyeXs[0] - 2, ey + 3, pink); px(eyeXs[0] - 1, ey + 3, pink);
+      px(eyeXs[1] + 2, ey + 3, pink); px(eyeXs[1] + 3, ey + 3, pink);
     }
 
-    drawAccessory(ctx, look, s);
-    ctx.restore();
+    accessory(look, px, eyeXs, ey);
+    cache.set(key, c);
+    return c;
   }
 
-  function drawAccessory(ctx, look, s) {
+  function accessory(look, px, eyeXs, ey) {
     const c = `hsl(${look.accHue} 70% 55%)`;
     const cd = `hsl(${look.accHue} 70% 35%)`;
-    ctx.lineWidth = 2 * s;
+    const cl = `hsl(${look.accHue} 80% 72%)`;
+    const rect = (x, y, w, h, col) => { for (let i = 0; i < w; i++) for (let j = 0; j < h; j++) px(x + i, y + j, col); };
     switch (look.accessory) {
       case 'leaf':
-        ctx.fillStyle = '#5cb85c'; ctx.strokeStyle = '#2e7d32';
-        ctx.beginPath(); ctx.ellipse(6 * s, -32 * s, 8 * s, 4 * s, -0.6, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        px(10, 4, '#2e7d32');
+        rect(11, 2, 3, 2, '#5cb85c'); px(14, 2, '#2e7d32'); px(11, 1, '#2e7d32'); px(12, 1, '#2e7d32');
+        px(12, 2, '#8fd88f');
         break;
       case 'flower':
-        ctx.fillStyle = c;
-        for (let i = 0; i < 5; i++) {
-          const a = (i / 5) * Math.PI * 2;
-          ctx.beginPath(); ctx.arc(12 * s + Math.cos(a) * 4 * s, -14 * s + Math.sin(a) * 4 * s, 3 * s, 0, Math.PI * 2); ctx.fill();
-        }
-        ctx.fillStyle = '#ffd54f';
-        ctx.beginPath(); ctx.arc(12 * s, -14 * s, 2.5 * s, 0, Math.PI * 2); ctx.fill();
+        px(14, 9, c); px(16, 9, c); px(15, 8, c); px(15, 10, c); px(15, 9, '#ffd54f');
         break;
       case 'beanie':
-        ctx.fillStyle = c; ctx.strokeStyle = cd;
-        ctx.beginPath(); ctx.moveTo(-11 * s, -14 * s);
-        ctx.quadraticCurveTo(0, -40 * s, 11 * s, -14 * s); ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#fff';
-        ctx.beginPath(); ctx.arc(0, -30 * s, 3.5 * s, 0, Math.PI * 2); ctx.fill();
+        rect(7, 4, 6, 1, c); rect(6, 5, 8, 2, c); rect(5, 7, 10, 1, cd);
+        px(8, 5, cl); px(11, 5, cl);
+        rect(9, 2, 2, 2, '#ffffff');
         break;
       case 'scarf':
-        ctx.fillStyle = c; ctx.strokeStyle = cd;
-        ctx.beginPath(); ctx.ellipse(0, 22 * s, 18 * s, 4.5 * s, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.fillRect(8 * s, 22 * s, 5 * s, 10 * s);
+        rect(4, 19, 12, 2, c); rect(4, 19, 12, 1, cl); rect(13, 21, 2, 2, cd);
         break;
       case 'star':
-        ctx.fillStyle = '#ffd54f'; ctx.strokeStyle = '#e0a800';
-        star(ctx, 10 * s, -18 * s, 6 * s); ctx.fill(); ctx.stroke();
+        px(15, 6, '#ffd54f'); rect(14, 7, 3, 1, '#ffd54f'); px(15, 8, '#ffd54f'); px(14, 9, '#e0a800'); px(16, 9, '#e0a800');
         break;
       case 'bow':
-        ctx.fillStyle = c; ctx.strokeStyle = cd;
-        ctx.beginPath();
-        ctx.moveTo(0, -24 * s); ctx.lineTo(-9 * s, -30 * s); ctx.lineTo(-9 * s, -18 * s); ctx.closePath();
-        ctx.moveTo(0, -24 * s); ctx.lineTo(9 * s, -30 * s); ctx.lineTo(9 * s, -18 * s); ctx.closePath();
-        ctx.fill(); ctx.stroke();
-        break;
-      case 'glasses':
-        ctx.strokeStyle = '#1d2b33'; ctx.lineWidth = 2 * s;
-        for (const side of [-1, 1]) {
-          ctx.beginPath(); ctx.arc(side * 7 * s, 8 * s, 5.5 * s, 0, Math.PI * 2); ctx.stroke();
-        }
-        ctx.beginPath(); ctx.moveTo(-1.5 * s, 8 * s); ctx.lineTo(1.5 * s, 8 * s); ctx.stroke();
+        rect(6, 3, 2, 3, c); rect(12, 3, 2, 3, c); rect(8, 4, 4, 1, cd); px(9, 3, cd); px(10, 5, cd);
+        px(6, 3, cl); px(12, 3, cl);
         break;
       case 'headphones':
-        ctx.strokeStyle = '#37474f'; ctx.lineWidth = 3 * s;
-        ctx.beginPath(); ctx.arc(0, 0, 21 * s, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-        ctx.fillStyle = c;
-        ctx.fillRect(-23 * s, -6 * s, 6 * s, 10 * s);
-        ctx.fillRect(17 * s, -6 * s, 6 * s, 10 * s);
+        rect(5, 3, 10, 1, '#37474f'); px(4, 4, '#37474f'); px(15, 4, '#37474f');
+        for (let y = 5; y < 13; y++) { px(3, y, '#37474f'); px(16, y, '#37474f'); }
+        rect(1, 13, 3, 4, c); rect(16, 13, 3, 4, c);
+        break;
+      case 'glasses':
+        for (const ex of eyeXs) {
+          rect(ex - 2, ey - 2, 5, 1, INK); rect(ex - 2, ey + 2, 5, 1, INK);
+          rect(ex - 2, ey - 1, 1, 3, INK); rect(ex + 2, ey - 1, 1, 3, INK);
+        }
+        rect(eyeXs[0] + 3, ey - 1, eyeXs[1] - eyeXs[0] - 5, 1, INK);
         break;
     }
   }
 
-  function star(ctx, x, y, r) {
-    ctx.beginPath();
-    for (let i = 0; i < 10; i++) {
-      const rr = i % 2 ? r * 0.45 : r;
-      const a = -Math.PI / 2 + (i * Math.PI) / 5;
-      ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
-    }
-    ctx.closePath();
+  // 在點陣座標 (ax, ay) 畫一滴小水滴，ay 是腳底
+  function draw(ctx, look, ax, ay, opts = {}) {
+    const t = opts.time || 0;
+    const bob = opts.moving ? (Math.floor(t * 8) % 2) : (Math.floor(t * 1.5) % 2 === 0 ? 0 : 0);
+    // 點陣影子
+    ctx.fillStyle = 'rgba(0,0,0,.22)';
+    ctx.fillRect(ax - 6, ay - 1, 12, 2);
+    ctx.fillRect(ax - 4, ay + 1, 8, 1);
+    const spr = sprite(look, opts.facing === -1 ? -1 : 1);
+    const squish = opts.squish ? 1 : 0;
+    if (squish) ctx.drawImage(spr, ax - SW / 2 - 1, ay - SH + 3, SW + 2, SH - 2);
+    else ctx.drawImage(spr, ax - SW / 2, ay - SH + 1 - bob);
   }
 
-  window.Avatar = { makeLook, draw, hash };
+  // 小圖示（安慰動作用）
+  const ICONS = {
+    heart: ['.RR.RR.', 'RWRRRRR', 'RRRRRRR', '.RRRRR.', '..RRR..', '...R...'],
+    hand: ['.H.H.H.', '.H.H.H.', '.HHHHH.', 'HHHHHHH', '.HHHHH.', '..HHH..'],
+    star: ['..Y..', '.YYY.', 'YYYYY', '.YYY.', 'Y...Y'],
+    spark: ['.Y.', 'YWY', '.Y.'],
+  };
+  const ICON_PAL = { R: '#ff5d7a', W: '#ffd1da', H: '#ffd6a5', Y: '#ffd54f' };
+  const iconCache = new Map();
+  function icon(name) {
+    if (iconCache.has(name)) return iconCache.get(name);
+    const rows = ICONS[name];
+    const c = document.createElement('canvas');
+    c.width = rows[0].length; c.height = rows.length;
+    const g = c.getContext('2d');
+    rows.forEach((row, y) => {
+      for (let x = 0; x < row.length; x++) if (row[x] !== '.') { g.fillStyle = ICON_PAL[row[x]]; g.fillRect(x, y, 1, 1); }
+    });
+    iconCache.set(name, c);
+    return c;
+  }
+
+  window.Avatar = { makeLook, draw, sprite, icon, hash, SW, SH };
 })();

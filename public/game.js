@@ -48,8 +48,11 @@
   function drawPreview() {
     previewT += 1 / 60;
     pctx.clearRect(0, 0, preview.width, preview.height);
+    pctx.imageSmoothingEnabled = false;
     const look = Avatar.makeLook(nameInput.value || '小水滴');
-    Avatar.draw(pctx, look, 80, 140, { scale: 1.9, time: previewT, moving: false });
+    const spr = Avatar.sprite(look, 1);
+    const bob = Math.floor(previewT * 2) % 2;
+    pctx.drawImage(spr, 20, 8 - bob * 6, Avatar.SW * 6, Avatar.SH * 6);
     if (!joinEl.hidden) requestAnimationFrame(drawPreview);
   }
   drawPreview();
@@ -66,6 +69,9 @@
     joinEl.style.display = 'none';
     hud.hidden = false;
     Net.connect(me);
+    const tip = document.getElementById('tip');
+    setTimeout(() => tip.classList.add('hide'), 5000);
+    setTimeout(() => tip.remove(), 6000);
   });
 
   // ===== 聊天泡泡 =====
@@ -102,8 +108,34 @@
   });
   let tapMark = null;
 
+  // 手機搖桿
+  const stick = document.getElementById('stick');
+  const knob = document.getElementById('knob');
+  const joy = { x: 0, y: 0, id: null };
+  function moveKnob(e) {
+    const r = stick.getBoundingClientRect();
+    let x = e.clientX - (r.left + r.width / 2), y = e.clientY - (r.top + r.height / 2);
+    const max = r.width / 2 - 10, d = Math.hypot(x, y);
+    if (d > max) { x = (x / d) * max; y = (y / d) * max; }
+    knob.style.transform = `translate(${x}px, ${y}px)`;
+    joy.x = d > 8 ? x / max : 0; joy.y = d > 8 ? y / max : 0;
+  }
+  stick.addEventListener('pointerdown', (e) => {
+    joy.id = e.pointerId; stick.setPointerCapture(e.pointerId);
+    chatInput.blur();
+    if (me) me.tx = me.ty = null;
+    moveKnob(e);
+  });
+  stick.addEventListener('pointermove', (e) => { if (e.pointerId === joy.id) moveKnob(e); });
+  const release = (e) => {
+    if (e.pointerId !== joy.id) return;
+    joy.id = null; joy.x = joy.y = 0; knob.style.transform = '';
+  };
+  stick.addEventListener('pointerup', release);
+  stick.addEventListener('pointercancel', release);
+
   function inputDir() {
-    let dx = 0, dy = 0;
+    let dx = joy.x, dy = joy.y;
     if (keys.has('arrowleft') || keys.has('a')) dx -= 1;
     if (keys.has('arrowright') || keys.has('d')) dx += 1;
     if (keys.has('arrowup') || keys.has('w')) dy -= 1;
@@ -116,7 +148,7 @@
       // 其他人：平滑追上伺服器傳來的位置
       const dx = p.rx - p.x, dy = p.ry - p.y, d = Math.hypot(dx, dy);
       if (d > 400) { p.x = p.rx; p.y = p.ry; }
-      else { const k = Math.min(1, dt * 10); p.x += dx * k; p.y += dy * k; }
+      else { const k = Math.min(1, dt * 7); p.x += dx * k; p.y += dy * k; }
       p.moving = p.remoteMoving || d > 2;
       return;
     }
@@ -144,7 +176,7 @@
   function updateCam() {
     const focus = me || World.CAMPFIRE; // 還沒進場時，背景顯示營火
     const targetX = Math.max(0, Math.min(World.W - vw, focus.x - vw / 2));
-    const targetY = Math.max(0, Math.min(World.H - vh, focus.y - vh / 2 - 40));
+    const targetY = Math.max(0, Math.min(World.H - vh, focus.y - vh / 2 - 30));
     cam.x += (targetX - cam.x) * 0.15;
     cam.y += (targetY - cam.y) * 0.15;
     if (World.W < vw) cam.x = (World.W - vw) / 2;
@@ -152,31 +184,56 @@
   }
 
   // ===== 繪圖 =====
+  // 世界先畫在低解析度的點陣畫布上，再用「最近鄰」放大，就是點陣風
+  const S = World.S;
+  const buf = document.createElement('canvas');
+  const bctx = buf.getContext('2d');
+  const FONT = '"DotGothic16", "Noto Sans TC", "PingFang TC", sans-serif';
+  const INK = '#12323f';
+
+  function pixelBox(x, y, w, h, fill, border) {
+    x = Math.round(x); y = Math.round(y); w = Math.round(w); h = Math.round(h);
+    ctx.fillStyle = border; ctx.fillRect(x + 3, y, w - 6, h); ctx.fillRect(x, y + 3, w, h - 6);
+    ctx.fillRect(x + 1.5, y + 1.5, w - 3, h - 3);
+    ctx.fillStyle = fill; ctx.fillRect(x + 3, y + 3, w - 6, h - 6);
+  }
+
   function drawLabel(p, t) {
-    const y = p.y - 78 * p.look.size;
-    ctx.font = 'bold 13px "Noto Sans TC", "PingFang TC", sans-serif';
+    const y = p.y - 84;
+    ctx.font = `14px ${FONT}`;
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     const w = ctx.measureText(p.name).width + 14;
-    ctx.fillStyle = 'rgba(255,253,247,.85)';
-    roundRect(p.x - w / 2, y - 10, w, 20, 10); ctx.fill();
-    ctx.fillStyle = '#12323f';
-    ctx.fillText(p.name, p.x, y);
+    pixelBox(p.x - w / 2, y - 11, w, 22, p.visitor ? '#d6f0ff' : 'rgba(255,253,247,.92)', INK);
+    ctx.fillStyle = INK;
+    ctx.fillText(p.name, p.x, y + 1);
 
     if (p.bubble && t < p.bubbleUntil) {
-      ctx.font = '15px "Noto Sans TC", "PingFang TC", sans-serif';
+      ctx.font = `16px ${FONT}`;
       const lines = wrap(p.bubble, 220);
-      const lh = 20, bw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 22;
-      const bh = lines.length * lh + 14;
-      const by = y - 18 - bh;
-      const fade = Math.min(1, (p.bubbleUntil - t) / 400);
-      ctx.globalAlpha = fade;
+      const lh = 21, bw = Math.max(...lines.map((l) => ctx.measureText(l).width)) + 24;
+      const bh = lines.length * lh + 16;
+      const by = y - 20 - bh;
+      ctx.globalAlpha = Math.min(1, (p.bubbleUntil - t) / 400);
+      pixelBox(p.x - bw / 2, by, bw, bh, '#ffffff', INK);
+      ctx.fillStyle = INK;
+      ctx.fillRect(Math.round(p.x) - 6, by + bh - 3, 12, 3);
+      ctx.fillRect(Math.round(p.x) - 3, by + bh, 6, 3);
+      ctx.fillRect(Math.round(p.x) - 1, by + bh + 3, 3, 3);
       ctx.fillStyle = '#ffffff';
-      roundRect(p.x - bw / 2, by, bw, bh, 12); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(p.x - 7, by + bh); ctx.lineTo(p.x, by + bh + 8); ctx.lineTo(p.x + 7, by + bh); ctx.fill();
-      ctx.fillStyle = '#12323f';
-      lines.forEach((l, i) => ctx.fillText(l, p.x, by + 7 + lh / 2 + i * lh));
+      ctx.fillRect(Math.round(p.x) - 3, by + bh - 3, 6, 3);
+      ctx.fillStyle = INK;
+      lines.forEach((l, i) => ctx.fillText(l, p.x, by + 8 + lh / 2 + i * lh));
       ctx.globalAlpha = 1;
     }
+  }
+
+  function drawPlaceLabel(text, x, y) {
+    ctx.font = `13px ${FONT}`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    const w = ctx.measureText(text).width + 14;
+    pixelBox(x - w / 2, y - 11, w, 22, 'rgba(94,61,34,.92)', '#2b1a0e');
+    ctx.fillStyle = '#ffe9c2';
+    ctx.fillText(text, x, y + 1);
   }
 
   function wrap(text, maxW) {
@@ -186,18 +243,10 @@
       else line += ch;
     }
     if (line) out.push(line);
-    return out; // 最多 80 字，220px 寬約 6 行，全部顯示
+    return out; // 最多 80 字，全部顯示
   }
 
-  function roundRect(x, y, w, h, r) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.arcTo(x + w, y, x + w, y + h, r);
-    ctx.arcTo(x + w, y + h, x, y + h, r);
-    ctx.arcTo(x, y + h, x, y, r);
-    ctx.arcTo(x, y, x + w, y, r);
-    ctx.closePath();
-  }
+  const visible = (x, y, h) => x > cam.x - 400 && x < cam.x + vw + 400 && y > cam.y - 60 && y - h < cam.y + vh + 60;
 
   let lastFrame = 0;
   function loop(now) {
@@ -209,41 +258,63 @@
     if (me && window.Net) Net.tick(now);
     updateCam();
 
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    ctx.fillStyle = '#0b4f6c';
-    ctx.fillRect(0, 0, vw, vh);
-    ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
-
-    ctx.drawImage(World.background, 0, 0);
-    World.drawOcean(ctx, t, { x: cam.x, y: cam.y, w: vw, h: vh });
+    // --- 點陣層 ---
+    const bw = Math.ceil(vw / S) + 2, bh = Math.ceil(vh / S) + 2;
+    if (buf.width !== bw || buf.height !== bh) { buf.width = bw; buf.height = bh; }
+    const ox = Math.floor(cam.x / S), oy = Math.floor(cam.y / S);
+    bctx.setTransform(1, 0, 0, 1, 0, 0);
+    bctx.fillStyle = '#0b4f6c'; bctx.fillRect(0, 0, bw, bh);
+    bctx.setTransform(1, 0, 0, 1, -ox, -oy);
+    bctx.drawImage(World.background, 0, 0);
+    World.drawWater(bctx, t, oy, oy + bh);
 
     if (tapMark && now - tapMark.t < 600) {
-      const k = (now - tapMark.t) / 600;
-      ctx.strokeStyle = `rgba(255,255,255,${1 - k})`; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(tapMark.x, tapMark.y, 8 + k * 14, 4 + k * 6, 0, 0, Math.PI * 2); ctx.stroke();
+      const k = Math.floor(((now - tapMark.t) / 600) * 4);
+      bctx.fillStyle = '#ffffff';
+      const tx = World.A(tapMark.x), ty = World.A(tapMark.y), r = 2 + k * 2;
+      bctx.fillRect(tx - r, ty, 2, 1); bctx.fillRect(tx + r - 1, ty, 2, 1);
+      bctx.fillRect(tx, ty - Math.ceil(r / 2), 1, 1); bctx.fillRect(tx, ty + Math.ceil(r / 2), 1, 1);
     }
 
-    // 依 y 排序，讓前後遮擋自然
     const drawables = [];
     for (const pr of World.props) {
-      if (pr.x < cam.x - 300 || pr.x > cam.x + vw + 300 || pr.y < cam.y - 50 || pr.y > cam.y + vh + 300) continue;
-      drawables.push({ y: pr.y, draw: () => World.drawProp(ctx, pr, t) });
+      if (!visible(pr.x, pr.y, World.propHeight(pr))) continue;
+      drawables.push({ y: pr.y, draw: () => World.drawProp(bctx, pr, t) });
     }
+    for (const fn of extraDrawables) for (const d of fn(t, visible)) drawables.push(d);
     for (const p of players.values()) {
-      drawables.push({ y: p.y, draw: () => Avatar.draw(ctx, p.look, p.x, p.y, { time: t + p.x * 0.001, moving: p.moving, facing: p.facing }) });
+      drawables.push({ y: p.y, draw: () => Avatar.draw(bctx, p.look, World.A(p.x), World.A(p.y), { time: t + p.x * 0.001, moving: p.moving, facing: p.facing, squish: p.squishUntil > now }) });
     }
     drawables.sort((a, b) => a.y - b.y);
     for (const d of drawables) d.draw();
+    for (const fn of overlays) fn(bctx, t, now);
 
+    // --- 放大到畫面 ---
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(buf, -(cam.x - ox * S), -(cam.y - oy * S), bw * S, bh * S);
+
+    // --- 文字層（清楚的點陣字） ---
+    ctx.translate(-Math.round(cam.x), -Math.round(cam.y));
+    for (const pr of World.props) {
+      if (pr.label && visible(pr.x, pr.y + 60, 300)) drawPlaceLabel(pr.label, pr.x, pr.y + (pr.labelDy || 26));
+      if (pr.text && visible(pr.x, pr.y, 100)) {
+        ctx.font = `13px ${FONT}`; ctx.fillStyle = '#3b2412'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(pr.text, pr.x, pr.y - 58);
+      }
+    }
     const nowMs = performance.now();
     for (const p of players.values()) drawLabel(p, nowMs);
 
     requestAnimationFrame(loop);
   }
+  // 讓其他模組（寶箱、動作特效）加東西進畫面
+  const extraDrawables = [];
+  const overlays = [];
 
   lastFrame = performance.now();
   requestAnimationFrame(loop);
 
   // 給之後的多人版使用
-  window.Game = { players, makePlayer, say };
+  window.Game = { players, makePlayer, say, extraDrawables, overlays, get me() { return me; }, cam };
 })();

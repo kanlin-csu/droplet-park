@@ -76,20 +76,54 @@ button:active { transform: translateY(1px); }
 }
 #chatForm input { background: rgba(255,255,255,.95); }
 
+#stick, #tip { display: none; }
+@media (pointer: coarse) {
+  #stick {
+    display: block; position: absolute; left: 20px; bottom: 80px;
+    width: 120px; height: 120px; border-radius: 50%;
+    background: rgba(255,253,247,.35); border: 2px solid rgba(255,253,247,.7);
+    pointer-events: auto; touch-action: none;
+  }
+  #knob {
+    position: absolute; left: 35px; top: 35px; width: 50px; height: 50px; border-radius: 50%;
+    background: rgba(255,253,247,.9); box-shadow: 0 2px 8px rgba(0,0,0,.2);
+  }
+  #tip {
+    display: block; position: absolute; left: 50%; top: 26%; transform: translateX(-50%);
+    background: rgba(18,50,63,.85); color: #fff; padding: 10px 16px; border-radius: 14px;
+    font-size: 15px; text-align: center; transition: opacity .6s; white-space: nowrap;
+  }
+  #tip.hide { opacity: 0; }
+}
+
 @media (max-width: 520px) {
-  #online {
-  background: rgba(11,79,108,.85); color: #fff; padding: 6px 12px; border-radius: 999px; font-size: 13px;
+  #topbar .help { display: none; }
+  #chatLog {
+    top: 56px; bottom: auto; left: 16px; width: calc(100% - 32px);
+    max-height: 18vh; font-size: 13px;
+  }
 }
-#chatLog {
-  position: absolute; left: 16px; bottom: 70px; width: min(420px, calc(100% - 32px));
-  max-height: 30vh; overflow-y: auto; pointer-events: auto;
-  background: rgba(255,253,247,.82); border-radius: 14px; padding: 8px 12px;
-  font-size: 14px; line-height: 1.5;
+
+/* ===== 點陣風外觀 ===== */
+html, body { font-family: "DotGothic16", "Noto Sans TC", "PingFang TC", sans-serif; }
+#world { image-rendering: pixelated; }
+#preview { width: 160px; height: 150px; image-rendering: pixelated; }
+.card, #me, #online, #topbar .help, #chatLog, input, button, #tip {
+  border-radius: 0;
+  border: 3px solid var(--ink);
+  box-shadow: 4px 4px 0 rgba(18,50,63,.85);
 }
-#chatLog:empty { display: none; }
-#chatLog .sys { color: var(--muted); font-size: 12px; }
-#chatLog .mine b { color: var(--accent); }
-#chatLog .quote b { color: #1e7fa8; }
-#chatLog .quote a { color: var(--muted); font-size: 12px; margin-left: 4px; }
-#topbar .help { display: none; }
+.card { box-shadow: 6px 6px 0 var(--ink); }
+.card h1 { font-weight: 400; letter-spacing: 4px; }
+#me { font-weight: 400; }
+input:focus { border-color: var(--accent); }
+button { box-shadow: 3px 3px 0 var(--ink); }
+button:active { transform: translate(3px, 3px); box-shadow: none; }
+#stick { border-radius: 0; border: 3px solid rgba(18,50,63,.7); }
+#knob { border-radius: 0; border: 3px solid var(--ink); }
+#tip { border-color: #fff; }
+
+/* 平板、橫向手機也有搖桿：聊天紀錄移到上方，避免跟搖桿重疊 */
+@media (pointer: coarse) {
+  #chatLog { top: 96px; bottom: auto; max-height: 22vh; }
 }

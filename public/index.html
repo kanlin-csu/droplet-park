@@ -6,6 +6,9 @@
   <title>小水滴樂園</title>
   <meta name="description" content="每一滴小水滴聚在一起，就是洋流。進來走走，互相取暖。">
   <meta name="theme-color" content="#0b4f6c">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -16,7 +19,7 @@
     <div class="card">
       <h1>小水滴樂園</h1>
       <p class="sub">每一滴小水滴聚在一起，就是洋流。</p>
-      <canvas id="preview" width="160" height="160"></canvas>
+      <canvas id="preview" width="160" height="150"></canvas>
       <form id="joinForm" autocomplete="off">
         <input id="nameInput" maxlength="12" placeholder="輸入你的代號" required>
         <button type="submit">走進樂園</button>
@@ -33,6 +36,8 @@
       <span class="help">方向鍵 / WASD 移動，或點地面走過去</span>
     </div>
     <div id="chatLog" aria-live="polite"></div>
+    <div id="stick" aria-label="移動搖桿"><div id="knob"></div></div>
+    <div id="tip">用手指點地面，小水滴就會走過去<br>也可以用左下角的搖桿</div>
     <form id="chatForm" autocomplete="off">
       <input id="chatInput" maxlength="80" placeholder="說點什麼…（Enter 送出）">
       <button type="submit">說</button>
