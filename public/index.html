@@ -36,9 +36,10 @@
       <span id="online"></span>
       <span id="chestCount"></span>
       <button id="questBtn" type="button">📖 任務</button>
+      <button id="soundBtn" type="button">🔇</button>
       <span class="help">方向鍵 / WASD 移動，或點地面走過去</span>
     </div>
-    <canvas id="minimap" title="小地圖（點一下放大）"></canvas>
+    <canvas id="minimap" title="小地圖：點一下放大，放大後點地點就能搭洋流過去"></canvas>
     <div id="chatLog" aria-live="polite"></div>
     <div id="stick" aria-label="移動搖桿"><div id="knob"></div></div>
     <div id="tip">用手指點地面，小水滴就會走過去<br>也可以用左下角的搖桿</div>
@@ -87,6 +88,17 @@
     </div>
   </div>
 
+  <!-- 呼吸練習 -->
+  <button id="breathBtn" type="button" hidden>🌬️ 呼吸一下</button>
+  <div id="breathPanel" class="overlay" hidden>
+    <div class="card breath-card">
+      <h2>🌬️ 跟著火光呼吸</h2>
+      <div id="breathRing"></div>
+      <p id="breathText">準備好了嗎？</p>
+      <button id="breathClose" type="button">好了</button>
+    </div>
+  </div>
+
   <!-- 任務冊 -->
   <div id="questModal" class="overlay" hidden>
     <div class="card quest-card">
@@ -110,6 +122,8 @@
   <script src="net.js"></script>
   <script src="interact.js"></script>
   <script src="guardian.js"></script>
+  <script src="sfx.js"></script>
+  <script src="ambience.js"></script>
   <script src="quests.js"></script>
   <script src="minimap.js"></script>
 </body>

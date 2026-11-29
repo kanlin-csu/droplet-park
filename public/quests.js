@@ -4,7 +4,7 @@
   const $ = (id) => document.getElementById(id);
   const KEY = 'droplet:quests';
   const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch { return {}; } };
-  const st = Object.assign({ stamps: [], comforted: [], talked: false, fireSec: 0, cleared: [], done: false }, load());
+  const st = Object.assign({ stamps: [], comforted: [], talked: false, fireSec: 0, cleared: [], done: false, eggs: [] }, load());
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* 無痕模式時忽略 */ } };
 
   const STAMPS = [
@@ -22,6 +22,18 @@
     { id: 'fire', title: '🪵 在營火邊坐一分鐘', hint: '什麼都不做也沒關係', have: () => Math.min(60, Math.floor(st.fireSec)), need: 60 },
   ];
   const isDone = (q) => q.have() >= q.need;
+
+  // 隱藏彩蛋：任務冊只給提示，找到才知道是什麼
+  const PL = World.PLACES;
+  const [yx, yy] = World.G(121.545, 25.128);
+  const EGGS = [
+    { id: 'yangming', name: '陽明山頂', hint: '山最高的地方', x: yx, y: yy,
+      say: '⛰️ 彩蛋：你爬上陽明山了！整個台北都在腳下，每一盞燈都是一個人。' },
+    { id: 'pier', name: '碼頭盡頭', hint: '河上最遠的那塊木板', x: PL.pier.x - 18, y: PL.pier.y,
+      say: '🌊 彩蛋：你走到碼頭最遠的地方，河上的光點都游過來了。' },
+    { id: 'tea', name: '貓空茶園', hint: '纜車旁邊，有茶香的地方', x: PL.maokong.x + 200, y: PL.maokong.y - 30,
+      say: '🍵 彩蛋：貓空的茶還溫溫的，坐下來喝一杯吧。' },
+  ];
   const allDone = () => QUESTS.every(isDone);
 
   // ---- 提示訊息 ----
@@ -60,6 +72,7 @@
     const me = Game.me;
     if (me && now < showUntil && now > nextBurst) {
       nextBurst = now + 450 + Math.random() * 400;
+      window.Sfx && Sfx.play('boom');
       burst(World.A(me.x) + Math.round((Math.random() - 0.5) * 140), World.A(me.y) - 70 - Math.round(Math.random() * 50), 26, 34);
     }
     for (let i = parts.length - 1; i >= 0; i--) {
@@ -91,6 +104,7 @@
     Game.say(v, '💧');
     v.squishUntil = now + 1200; me.squishUntil = now + 1200;
     show('🌊 你碰到了伯洋小水滴！一滴一滴，匯成洋流', 4500);
+    window.Sfx && Sfx.play('splash');
   });
   Game.overlays.push((ctx, t, now) => {
     for (let i = ripples.length - 1; i >= 0; i--) {
@@ -127,8 +141,19 @@
       const p = World.PLACES[key];
       if (!st.stamps.includes(key) && Math.hypot(me.x - p.x, me.y - p.y) < 200) {
         st.stamps.push(key); save();
+        window.Sfx && Sfx.play('stamp');
         show(`🗺️ 蓋章：${name}（${st.stamps.length} / ${STAMPS.length}）`);
         check();
+      }
+    }
+    for (const egg of EGGS) {
+      if (!st.eggs.includes(egg.id) && Math.hypot(me.x - egg.x, me.y - egg.y) < 70) {
+        st.eggs.push(egg.id); save();
+        show(egg.say, 6000);
+        if (window.Net) Net.system(egg.say);
+        burst(World.A(me.x), World.A(me.y) - 30, 36, 44);
+        setTimeout(() => burst(World.A(me.x), World.A(me.y) - 40, 28, 30), 300);
+        window.Sfx && Sfx.play('splash');
       }
     }
     if (st.fireSec < 60 && ((me.x - World.CAMPFIRE.x) / 190) ** 2 + ((me.y - World.CAMPFIRE.y) / 140) ** 2 < 1) { // 營火廣場（長凳圍起來的範圍）
@@ -144,6 +169,7 @@
       if (isDone(q) && !st.cleared.includes(q.id)) {
         st.cleared.push(q.id); save();
         show(`✅ 任務完成：${q.title}`);
+        window.Sfx && Sfx.play('chime');
         sparkle();
       }
     }
@@ -154,6 +180,7 @@
       setTimeout(() => {
         show('🎆 任務冊全部完成！你是「洋流守護者」了', 6000);
         fireworks(14);
+        window.Sfx && Sfx.play('done');
         Net.system('🌊 你完成了任務冊：名牌多了「洋流守護者」，金句冊也打開了。謝謝你一路走到這裡。');
       }, 1200);
     }
@@ -188,6 +215,17 @@
       }
       list.append(li);
     }
+    const eggLi = document.createElement('li');
+    const eh = document.createElement('b');
+    eh.textContent = `🥚 隱藏彩蛋（${st.eggs.length} / ${EGGS.length}）`;
+    eggLi.append(eh);
+    for (const egg of EGGS) {
+      const sp = document.createElement('span');
+      sp.textContent = st.eggs.includes(egg.id) ? `✨ ${egg.name}` : `？？？ 提示：${egg.hint}`;
+      eggLi.append(sp);
+    }
+    if (st.eggs.length === EGGS.length) eggLi.className = 'done';
+    list.append(eggLi);
     book.hidden = !st.done;
     $('qLocked').hidden = st.done;
     if (st.done && window.QUOTES) {
@@ -211,5 +249,5 @@
   $('qFire').addEventListener('click', () => { modal.hidden = true; fireworks(10); });
   updateButton();
 
-  window.Quests = { done: () => st.done, check };
+  window.Quests = { done: () => st.done, check, EGGS };
 })();
