@@ -368,10 +368,11 @@
     menuId = b.dataset.id || null;
     $('nmTitle').textContent = menuName;
     $('nmMute').hidden = !menuId; // 沒有 ID 的舊紀錄只能 @
+    $('nmReport').hidden = !menuId || !Game.players.has(menuId) || Game.players.get(menuId).npc;
     $('nmMute').textContent = isMuted(menuId) ? '🔈 取消靜音' : '🔇 靜音（看不到他說的話）';
     const r = b.getBoundingClientRect();
     menu.style.left = Math.min(r.left, innerWidth - 220) + 'px';
-    menu.style.top = Math.max(8, r.top - 96) + 'px';
+    menu.style.top = Math.max(8, r.top - 140) + 'px';
     menu.hidden = false;
     e.stopPropagation();
   });
@@ -389,6 +390,13 @@
     const p = Game.players.get(menuId);
     if (p) p.bubble = null;
     Net.system(isMuted(menuId) ? `已靜音 ${menuName}，只有你看不到他說的話` : `已取消靜音 ${menuName}`);
+    menu.hidden = true;
+  });
+
+  $('nmReport').addEventListener('click', () => {
+    if (menuId && Net.report(menuId)) {
+      if (!isMuted(menuId)) $('nmMute').click(); // 檢舉的同時，自己先靜音他
+    }
     menu.hidden = true;
   });
 

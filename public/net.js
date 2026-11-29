@@ -18,7 +18,7 @@
       this.ws = ws;
       ws.onopen = () => {
         this.retry = 0;
-        ws.send(JSON.stringify({ t: 'join', name: me.name, x: me.x, y: me.y, title: !!(window.Quests && Quests.done()), pic: me.look.pic || null }));
+        ws.send(JSON.stringify({ t: 'join', name: me.name, x: me.x, y: me.y, title: !!(window.Quests && Quests.done()), pic: me.look.pic || null, mood: Number.isInteger(me.mood) ? me.mood : -1, style: me.style || null }));
       };
       ws.onmessage = (e) => { try { this.handle(JSON.parse(e.data)); } catch { /* 忽略壞訊息 */ } };
       ws.onclose = () => {
@@ -47,7 +47,7 @@
           this.me.serverId = m.id;
           if (m.name && m.name !== this.me.name) { // 伺服器改了名字（保留字）
             this.me.name = m.name;
-            this.me.look = { ...Avatar.makeLook(m.name), pic: this.me.look.pic };
+            this.me.look = { ...Avatar.styled(Avatar.makeLook(m.name), this.me.style), pic: this.me.look.pic };
             document.getElementById('me').textContent = `💧 ${m.name}`;
           }
           for (const p of m.players) addRemote(p);
@@ -98,6 +98,21 @@
         case 'lantern': case 'flow': case 'flowMile': case 'bottle': case 'bottleSent':
           if (window.Wishes) Wishes.handle(m);
           break;
+        case 'mood': {
+          const p = m.id === this.me.serverId ? this.me : P.get(m.id);
+          if (!p) break;
+          p.mood = m.m;
+          const me = this.me;
+          if (p !== me && m.m >= 3 && Math.hypot(p.x - me.x, p.y - me.y) < 500 && !(window.Interact && Interact.isMuted(m.id))) {
+            system(`${Game.MOODS[m.m]} ${m.name} 的心情在下雨，走過去給他一個抱抱吧`);
+          }
+          break;
+        }
+        case 'muted': { // 被很多人檢舉，暫時禁言：自訂圖片也先拿掉
+          const p = P.get(m.id);
+          if (p && p.look.pic) { p.look = { ...p.look }; delete p.look.pic; }
+          break;
+        }
         case 'notice':
           system(m.text);
           break;
@@ -129,6 +144,15 @@
     pick() {
       if (!this.online) return false;
       this.ws.send(JSON.stringify({ t: 'pick' }));
+      return true;
+    },
+
+    mood(v) {
+      if (this.online) this.ws.send(JSON.stringify({ t: 'mood', m: v }));
+    },
+    report(id) {
+      if (!this.online) return false;
+      this.ws.send(JSON.stringify({ t: 'report', id }));
       return true;
     },
 
@@ -196,6 +220,8 @@
   function addRemote(p) {
     const r = Game.makePlayer(p.id, p.name, p.x, p.y);
     r.rx = p.x; r.ry = p.y; r.facing = p.facing; r.remote = true; r.title = !!p.title;
+    r.style = p.style || null; r.mood = Number.isInteger(p.mood) ? p.mood : -1;
+    r.look = Avatar.styled(r.look, r.style);
     if (Avatar.validPic(p.pic)) r.look = { ...r.look, pic: p.pic };
     Game.players.set(p.id, r);
   }

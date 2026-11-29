@@ -250,5 +250,12 @@
     return c;
   }
 
-  window.Avatar = { makeLook, draw, sprite, icon, hash, pixelate, validPic, SW, SH };
+    // 自己選的裝扮：配件和顏色（眼鏡留給伯洋小水滴，不開放）
+  const STYLE_ACCS = ['none', 'leaf', 'flower', 'beanie', 'scarf', 'star', 'bow', 'headphones'];
+  function styled(look, st) {
+    if (!st || !STYLE_ACCS.includes(st.acc) || !Number.isInteger(st.hue)) return look;
+    return { ...look, accessory: st.acc, hue: ((st.hue % 360) + 360) % 360 };
+  }
+
+  window.Avatar = { styled, STYLE_ACCS, makeLook, draw, sprite, icon, hash, pixelate, validPic, SW, SH };
 })();
