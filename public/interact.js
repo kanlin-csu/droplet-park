@@ -125,7 +125,7 @@
       let p = Game.players.get(n.id);
       if (!p) {
         p = Game.makePlayer(n.id, n.name, 0, 0);
-        p.look = n.look; p.npc = true;
+        p.look = n.look; p.npc = true; p.lines = n.lines;
         Game.players.set(n.id, p);
       }
       const pos = npcPos(n, T);

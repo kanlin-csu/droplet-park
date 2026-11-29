@@ -19,8 +19,12 @@
   ];
 
   const btn = $('talkBtn'), panel = $('aiPanel'), log = $('aiLog'), form = $('aiForm'), input = $('aiInput');
-  const history = []; // 只存在這個分頁的記憶體裡，關掉就沒了
+  // 跟每個角色的對話分開記，只存在這個分頁的記憶體裡，關掉就沒了
+  const chats = new Map(); // id → { history: [], log: [[cls, text], …] }
+  let who = ID, history = [], saved = [];
   let waiting = null, lastSay = 0, rid = 0; // rid：每句話的編號，逾時後才到的舊回覆會被略過
+  const NPC_OFFLINE = ['謝謝你跟我說這些，我在這裡聽 💧', '今天辛苦了，慢慢來就好', '先深呼吸一下，我們一起待一會兒'];
+  const NPC_CRISIS = '聽到你這麼說，我很擔心你。你願意的話，現在就打個電話，跟專人聊聊好嗎？';
 
   function place() {
     let g = Game.players.get(ID);
@@ -40,7 +44,8 @@
   }
   Game.beforeFrame.push(place);
 
-  function bubble(cls, text) {
+  function bubble(cls, text, keep = true) {
+    if (keep && cls !== 'a wait') saved.push([cls, text]);
     const div = document.createElement('div');
     div.className = cls;
     div.textContent = text;
@@ -49,13 +54,42 @@
     return div;
   }
 
-  function open() {
+  // 打開跟某個角色的對話（預設是燈燈）
+  function open(id = ID) {
+    const npc = id === ID ? null : Game.players.get(id);
+    if (id !== ID && !npc) return;
+    if (waiting) { clearTimeout(waiting.timer); waiting.remove(); waiting = null; rid++; }
+    who = id;
+    if (!chats.has(id)) chats.set(id, { history: [], log: [] });
+    ({ history, log: saved } = chats.get(id));
+    const name = id === ID ? NAME : npc.name;
+    $('aiTitle').textContent = id === ID ? '🔥 燈燈・AI 陪伴' : `💬 ${name}・AI`;
+    $('aiNote').textContent = `${id === ID ? '燈燈' : name}是 AI 扮演的原創角色，不是真人，也不是沈伯洋。只有你看得到這段對話，伺服器不會保存。不要留下電話、地址等個人資料。`;
+    log.innerHTML = '';
+    for (const [cls, text] of saved) bubble(cls, text, false);
+    if (!saved.length) {
+      const hello = id === ID ? '嗨，我是燈燈，營火邊的 AI 陪伴者。想說什麼都可以，我在這裡聽 🔥' : `嗨，我是${name}！${(npc.lines && npc.lines[0]) || ''}`;
+      bubble('a', hello);
+    }
     panel.hidden = false;
     if (Game.me) Game.me.tx = Game.me.ty = null;
-    if (!log.children.length) bubble('a', '嗨，我是燈燈，營火邊的 AI 陪伴者。想說什麼都可以，我在這裡聽 🔥');
     setTimeout(() => input.focus(), 50);
   }
-  btn.addEventListener('click', open);
+  btn.addEventListener('click', () => open(ID));
+  // 點地圖上的 NPC（散步小水滴、燈燈、遷遷）就跟它聊天；伯洋小水滴只說公開原句，不能聊
+  Game.tapHandlers.push((wx, wy) => {
+    let best = null, bd = Infinity;
+    for (const p of Game.players.values()) {
+      if (!p.npc || p.visitor) continue;
+      const dx = Math.abs(wx - p.x), dy = wy - p.y;
+      if (dx > 36 || dy > 14 || dy < -78) continue; // 小水滴的身體範圍
+      const d = dx + Math.abs(dy + 30);
+      if (d < bd) { bd = d; best = p; }
+    }
+    if (!best) return false;
+    open(best.id);
+    return true;
+  });
   $('aiClose').addEventListener('click', () => { panel.hidden = true; });
 
   form.addEventListener('submit', (e) => {
@@ -64,19 +98,21 @@
     if (!text || waiting) return;
     input.value = '';
     bubble('u', text);
-    window.dispatchEvent(new CustomEvent('droplet:talk'));
+    if (who === ID) window.dispatchEvent(new CustomEvent('droplet:talk')); // 任務冊：跟燈燈說說話
     rid++;
-    const sent = Net.ask(text, history.slice(-6), rid);
+    const sent = Net.ask(text, history.slice(-6), rid, who === ID ? null : who);
     history.push({ r: 'u', c: text });
     if (sent) {
       waiting = bubble('a wait', '燈燈想一下…');
       // 太久沒回就先放一句，避免一直等
       const hit = CRISIS.some((w) => text.includes(w));
-      waiting.timer = setTimeout(() => { onAnswer({ text: hit ? CRISIS_REPLY : OFFLINE[0], ai: false, local: true, hotline: hit ? HOTLINE : null }); rid++; }, 20000);
+      const calm = who === ID ? OFFLINE[0] : NPC_OFFLINE[0], worry = who === ID ? CRISIS_REPLY : NPC_CRISIS;
+      waiting.timer = setTimeout(() => { onAnswer({ text: hit ? worry : calm, ai: false, local: true, hotline: hit ? HOTLINE : null }); rid++; }, 20000);
     } else {
       // 單人模式：沒有 AI，給一句溫暖的話
       const hit = CRISIS.some((w) => text.includes(w));
-      onAnswer({ text: hit ? CRISIS_REPLY : OFFLINE[history.length % OFFLINE.length], ai: false, local: true, hotline: hit ? HOTLINE : null });
+      const pool = who === ID ? OFFLINE : NPC_OFFLINE;
+      onAnswer({ text: hit ? (who === ID ? CRISIS_REPLY : NPC_CRISIS) : pool[history.length % pool.length], ai: false, local: true, hotline: hit ? HOTLINE : null });
     }
   });
 
@@ -90,5 +126,5 @@
     if (m.hotline) bubble('h', m.hotline);
   }
 
-  window.Guardian = { onAnswer, ID };
+  window.Guardian = { onAnswer, open, ID };
 })();
