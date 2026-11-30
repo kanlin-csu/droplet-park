@@ -372,3 +372,10 @@ body.chat-off #chatLog { display: none; }
 #spotSrc { text-align: left !important; font-size: 12px; }
 #spotSrc a { color: #1e5f7a; }
 #spotFlower { background: #fff59d; color: var(--ink); }
+
+/* ===== 藍色公路渡輪 ===== */
+#ferryBtn {
+  position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); z-index: 5;
+  background: #4fc3f7; color: var(--ink); font-size: 16px; padding: 8px 16px;
+}
+#ferryBtn[hidden] { display: none; }

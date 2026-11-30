@@ -1,8 +1,8 @@
 // 小水滴樂園地圖（點陣台北版）
-// 邏輯用「世界座標」(3000x3600)；畫圖時除以 S 變成點陣格
+// 邏輯用「世界座標」(4125x4358，往西北多畫了淡水)；畫圖時除以 S 變成點陣格
 (function () {
   const S = 3; // 1 點陣格 = 3 世界單位
-  const W = 3000, H = 3600;
+  const W = 4125, H = 4358; // 1 度經度 = 18750、1 度緯度 ≈ 18947 世界單位
   const AW = W / S, AH = Math.ceil(H / S);
   const A = (v) => Math.round(v / S);
 
@@ -137,6 +137,24 @@
       for (let y = 40; y < 64; y += 4) for (let x = 15; x < 115; x += 3) if ((x * y) % 5) px(x, y, '#7fd4a0');
       for (const tx of [18, 65, 112]) { rect(tx, 20, 2, 40, '#9aa7a6'); rect(tx - 3, 20, 8, 2, '#6d7a79'); }
     });
+    // ---- 淡水紅毛城（紅磚堡壘、白色城垛） ----
+    SPR.tamsui = sprite(54, 46, 27, 43, (px, rect) => {
+      rect(2, 42, 50, 3, 'rgba(0,0,0,.18)');
+      rect(6, 12, 42, 31, '#b5432f');
+      for (let y = 13; y < 43; y += 3) for (let x = 6 + ((y / 3) % 2) * 2; x < 48; x += 4) px(x, y, '#9a3624');
+      for (let x = 6; x < 48; x += 6) rect(x, 8, 4, 4, '#b5432f');   // 城垛
+      rect(6, 12, 42, 1, '#f4ede0'); rect(6, 26, 42, 1, '#f4ede0');
+      for (const x of [12, 24, 36]) { rect(x, 16, 5, 7, '#3b2a22'); rect(x, 30, 5, 7, '#3b2a22'); rect(x, 15, 5, 1, '#f4ede0'); rect(x, 29, 5, 1, '#f4ede0'); }
+      rect(23, 36, 8, 7, '#3b2a22');
+      rect(40, 0, 1, 9, '#555'); rect(41, 0, 7, 4, '#2f80c2'); // 旗子
+    });
+    // ---- 淡水大橋的橋塔（白色細長單塔） ----
+    SPR.pylon = sprite(16, 104, 8, 100, (px, rect) => {
+      rect(2, 98, 12, 3, 'rgba(0,0,0,.2)');
+      rect(5, 4, 6, 94, '#8a96a0'); rect(6, 4, 4, 94, '#eef2f5'); rect(9, 4, 1, 94, '#c3ccd3');
+      rect(5, 0, 6, 5, '#dfe5ea'); px(7, 0, '#ff3b3b'); px(8, 0, '#ff3b3b');
+      rect(4, 86, 8, 2, '#c3ccd3');
+    });
     // ---- 大稻埕碼頭的燈 ----
     SPR.dadaocheng = sprite(10, 26, 5, 24, (px, rect) => {
       rect(4, 6, 2, 18, '#334'); rect(2, 2, 6, 5, '#334'); rect(3, 3, 4, 3, '#ffe9a6');
@@ -187,8 +205,8 @@
   }
 
   // ===== 台北地圖配置（簡化版，方位跟真實台北一樣：上北下南、西邊淡水河） =====
-  // 真實經緯度換成遊戲座標：經度 121.46～121.62 → x 0～W，緯度 25.15～24.96 → y 0～H
-  const G = (lon, lat) => [Math.round(((lon - 121.46) / 0.16) * W), Math.round(((25.15 - lat) / 0.19) * H)];
+  // 真實經緯度換成遊戲座標：經度 121.40～121.62 → x 0～W，緯度 25.19～24.96 → y 0～H
+  const G = (lon, lat) => [Math.round((lon - 121.40) * 18750), Math.round((25.19 - lat) * (3600 / 0.19))];
   const P = (lon, lat) => { const [x, y] = G(lon, lat); return { x, y }; };
   const geoLine = (pts) => pts.map(([lon, lat]) => G(lon, lat));
 
@@ -225,8 +243,8 @@
   }
 
   // ---- 河流（中心線，w 是半寬；flow 是流動方向：-1 往陣列前面流） ----
-  const WEST = geoLine([ // 淡水河＋新店溪，西邊是新北市
-    [121.452, 25.128], [121.470, 25.118], [121.482, 25.106], [121.492, 25.094], [121.500, 25.080],
+  const WEST = geoLine([ // 淡水河＋新店溪，西邊是新北市（最前面是淡水河口）
+    [121.395, 25.173], [121.420, 25.166], [121.437, 25.1605], [121.447, 25.148], [121.452, 25.128], [121.470, 25.118], [121.482, 25.106], [121.492, 25.094], [121.500, 25.080],
     [121.506, 25.066], [121.506, 25.052], [121.501, 25.040], [121.497, 25.030], [121.502, 25.019],
     [121.513, 25.010], [121.527, 25.005], [121.537, 24.998], [121.543, 24.986], [121.546, 24.972], [121.543, 24.950],
   ]);
@@ -259,6 +277,7 @@
     { ...P(121.616, 25.005), rx: 300, ry: 430 },  // 南港山
     { ...P(121.585, 24.960), rx: 720, ry: 270 },  // 貓空山區
     { ...P(121.531, 25.0895), rx: 180, ry: 70 },  // 劍潭山（圓山）
+    { ...P(121.470, 25.180), rx: 420, ry: 150 },  // 淡水後山（往三芝）
   ];
   const inHill = (x, y, k = 1) => HILLS.some((h) => ((x - h.x) / h.rx) ** 2 + ((y - h.y) / h.ry) ** 2 < k);
 
@@ -278,6 +297,8 @@
     geoLine([[121.612, 25.049], [121.612, 25.064]]),                  // 南湖大橋（基隆河）
     geoLine([[121.567, 24.997], [121.567, 24.981]]),                  // 道南橋（景美溪，政大）
     geoLine([[121.603, 24.995], [121.603, 24.978]]),                  // 寶橋（景美溪）
+    geoLine([[121.503, 25.130], [121.480, 25.140], [121.462, 25.158], [121.449, 25.1685], [121.430, 25.1735]]), // 往淡水（沿著捷運淡水線）
+    geoLine([[121.421, 25.145], [121.421, 25.180]]),                  // 淡水大橋（河口，往八里）
   ];
   const onRoad = (x, y, pad = 0) => ROADS.some((r) => polyDist(x, y, r) < ROAD_W / 2 + pad);
 
@@ -290,6 +311,7 @@
     grand: P(121.5305, 25.0865),
     redhouse: P(121.5135, 25.0385),
     maokong: P(121.580, 24.975),
+    tamsui: P(121.4335, 25.1785),  // 紅毛城
     campfire: CAMPFIRE,
     spawn: SPAWN,
   };
@@ -297,6 +319,15 @@
   const BANK = westX(RIVER_Y) + 48;          // 河的東岸
   const PIER = { x0: BANK - 110, x1: BANK + 12, y0: RIVER_Y - 24, y1: RIVER_Y + 24 };
   PLACES.pier = { x: PIER.x0 + 30, y: RIVER_Y };
+  // 淡水渡船頭：從北岸伸進河裡
+  const TX = G(121.4405, 0)[0];
+  let TB = G(0, 25.17)[1]; // 從岸上往南找到河邊
+  while (!inWater(TX, TB + 6, 0)) TB += 3;
+  const TPIER = { x0: TX - 24, x1: TX + 24, y0: TB - 12, y1: TB + 96 };
+  PLACES.tamsuiPier = { x: TX, y: TB - 30 };
+  const PIERS = [PIER, TPIER];
+  // 船停的位置（碼頭盡頭旁邊的水面）
+  const DOCKS = { dadaocheng: { x: PIER.x0 + 16, y: PIER.y0 - 34 }, tamsui: { x: TX, y: TPIER.y1 + 30 } };
   // 跑步、騎車的路線用：路口和河岸
   const CROSS = {
     zhongxiaoW: P(121.5225, 25.0435), zhongxiaoE: P(121.5515, 25.0435),
@@ -324,6 +355,7 @@
     ['萬華', 121.503, 25.026], ['中正', 121.514, 25.031], ['大安', 121.543, 25.019], ['信義', 121.567, 25.040],
     ['文山', 121.563, 24.993], ['新北市', 121.475, 25.050], ['新北市', 121.505, 24.985],
     ['松山機場', 121.552, 25.0705], ['社子島', 121.503, 25.108], ['台北車站', 121.517, 25.049],
+    ['淡水', 121.452, 25.181], ['八里', 121.428, 25.1425], ['淡水大橋', 121.4115, 25.183], ['關渡', 121.470, 25.128],
   ].map(([name, lon, lat]) => ({ name, ...P(lon, lat) }));
 
   const props = [];
@@ -335,6 +367,14 @@
   props.push({ type: 'redhouse', ...L.redhouse, label: '西門紅樓', box: box(L.redhouse.x, L.redhouse.y, 150, 40) });
   props.push({ type: 'maokong', ...L.maokong, label: '貓空纜車', box: box(L.maokong.x, L.maokong.y, 330, 70) });
   props.push({ type: 'dadaocheng', x: BANK + 40, y: PIER.y1 + 30, label: '大稻埕碼頭' });
+  props.push({ type: 'tamsui', ...L.tamsui, label: '淡水紅毛城', box: box(L.tamsui.x, L.tamsui.y, 150, 40) });
+  props.push({ type: 'dadaocheng', x: TX + 50, y: TB - 6, label: '淡水渡船頭' });
+  { // 淡水大橋：單塔斜張橋，塔在河中間
+    const [bx] = G(121.421, 0);
+    let by = G(0, 25.175)[1];
+    while (by < H && !inWater(bx, by, -30)) by += 3;
+    props.push({ type: 'pylon', x: bx, y: by + 30, r: 0 });
+  }
   props.push({ type: 'campfire', x: CAMPFIRE.x, y: CAMPFIRE.y, r: 34, label: '大安森林公園・取暖營火', labelDy: 175 });
   for (let i = 0; i < 6; i++) {
     const a = (i / 6) * Math.PI * 2 + Math.PI / 6;
@@ -354,7 +394,7 @@
     props.push({ type: (rand() > 0.4 ? 'tree' : 'pine') + Math.floor(rand() * 3), x, y, r: 22 });
   }
   // 山上的松樹
-  for (let i = 0; i < 2600 && props.filter((p) => p.hill).length < 170; i++) {
+  for (let i = 0; i < 3600 && props.filter((p) => p.hill).length < 210; i++) {
     const x = rand() * W, y = rand() * H;
     if (!inHill(x, y, 0.85) || !solidGround(x, y, 30) || onRoad(x, y, 30) || nearLandmark(x, y, 130)) continue;
     if (props.some((p) => p.hill && Math.abs(p.x - x) < 70 && Math.abs(p.y - y) < 60)) continue;
@@ -368,6 +408,7 @@
     if (!solidGround(x, y, 60) || inHill(x, y) || onRoad(x, y, 45) || nearLandmark(x, y, 110) || inPark(x, y) || inAirport(x, y, 70)) continue;
     if (polyDist(x, y, WEST) < 48 + 140) continue; // 河岸步道留給散步的人
     if (Math.hypot(x - SPAWN.x, y - SPAWN.y) < 160 || (y > PIER.y0 - 120 && y < PIER.y1 + 120 && x < BANK + 200)) continue;
+    if (Math.abs(x - TX) < 160 && y > TB - 200 && y < TB + 40) continue; // 淡水渡船頭前面留空
     if (props.some((p) => p.type === 'house' && Math.abs(p.x - x) < 125 && Math.abs(p.y - y) < 120)) continue;
     props.push({ type: 'house', variant: Math.floor(rand() * 6), x, y, box: box(x, y, 90, 30) });
   }
@@ -387,7 +428,7 @@
   }
   props.push({ type: 'sign', x: SPAWN.x + 90, y: SPAWN.y - 20, text: '小水滴樂園', r: 0 });
 
-  function onPier(x, y) { return x > PIER.x0 && x < PIER.x1 && y > PIER.y0 && y < PIER.y1; }
+  function onPier(x, y) { return PIERS.some((q) => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1); }
   function walkable(x, y) {
     if (x < 20 || x > W - 20 || y < 60 || y > H - 15) return false;
     if (!onPier(x, y)) {
@@ -596,15 +637,26 @@
         ctx.fillRect(A(x + nx * off), ay, 2, 1);
       }
     }
-    // 碼頭
-    const x0 = A(PIER.x0), x1 = A(PIER.x1), y0 = A(PIER.y0), y1 = A(PIER.y1);
-    if (y1 < ay0 || y0 > ay1) return;
-    ctx.fillStyle = '#6b4429';
-    for (let x = x0; x < x1; x += 12) { ctx.fillRect(x, y0 - 2, 3, 3); ctx.fillRect(x, y1 - 1, 3, 3); }
-    for (let x = x0; x < x1; x++) {
-      ctx.fillStyle = Math.floor((x - x0) / 3) % 2 ? '#a0704c' : '#b07f58';
-      ctx.fillRect(x, y0, 1, y1 - y0);
-      if ((x - x0) % 3 === 2) { ctx.fillStyle = '#7a5235'; ctx.fillRect(x, y0, 1, y1 - y0); }
+    // 碼頭（大稻埕橫的、淡水直的）
+    for (const q of PIERS) {
+      const x0 = A(q.x0), x1 = A(q.x1), y0 = A(q.y0), y1 = A(q.y1);
+      if (y1 < ay0 || y0 > ay1) continue;
+      const tall = y1 - y0 > x1 - x0;
+      ctx.fillStyle = '#6b4429';
+      if (tall) for (let y = y0; y < y1; y += 12) { ctx.fillRect(x0 - 2, y, 3, 3); ctx.fillRect(x1 - 1, y, 3, 3); }
+      else for (let x = x0; x < x1; x += 12) { ctx.fillRect(x, y0 - 2, 3, 3); ctx.fillRect(x, y1 - 1, 3, 3); }
+      if (tall) {
+        for (let y = y0; y < y1; y++) {
+          ctx.fillStyle = (y - y0) % 3 === 2 ? '#7a5235' : (Math.floor((y - y0) / 3) % 2 ? '#a0704c' : '#b07f58');
+          ctx.fillRect(x0, y, x1 - x0, 1);
+        }
+        continue;
+      }
+      for (let x = x0; x < x1; x++) {
+        ctx.fillStyle = Math.floor((x - x0) / 3) % 2 ? '#a0704c' : '#b07f58';
+        ctx.fillRect(x, y0, 1, y1 - y0);
+        if ((x - x0) % 3 === 2) { ctx.fillStyle = '#7a5235'; ctx.fillRect(x, y0, 1, y1 - y0); }
+      }
     }
   }
 
@@ -624,6 +676,23 @@
     else blit(ctx, spr, p.x, p.y);
     if (p.type === 'tw101' && Math.floor(t * 1.5) % 2 === 0) { ctx.fillStyle = '#ff3b3b'; ctx.fillRect(A(p.x) - 1, A(p.y) - 186, 2, 2); }
     if (p.type === 'maokong') drawGondolas(ctx, p, t);
+    if (p.type === 'pylon') drawCables(ctx, p);
+  }
+
+  // 淡水大橋的斜張鋼索：從塔頂拉到南北兩邊的橋面
+  function drawCables(ctx, p) {
+    const cx = A(p.x), top = A(p.y) - 96, deck = A(p.y) - 10;
+    ctx.fillStyle = 'rgba(255,255,255,.7)';
+    for (let i = 1; i <= 7; i++) {
+      for (const dir of [-1, 1]) {
+        const ex = cx + dir * 10, ey = deck - 2 + (i - 4) * 12;
+        const n = Math.max(Math.abs(ey - (top + 4 + i * 2)), 1);
+        for (let k = 0; k <= n; k++) {
+          const y = Math.round(top + 4 + i * 2 + ((ey - (top + 4 + i * 2)) * k) / n);
+          ctx.fillRect(Math.round(cx + ((ex - cx) * k) / n), y, 1, 1);
+        }
+      }
+    }
   }
 
   function drawGondolas(ctx, p, t) {
@@ -686,7 +755,7 @@
     return spr ? spr.height * S : 300;
   }
 
-  window.World = { inWater, AIRPORT,
+  window.World = { inWater, AIRPORT, DOCKS, PIERS, westX,
     S, W, H, AW, AH, SPAWN, CAMPFIRE, PLACES, CROSS, RIVERSIDE, AREAS, HILLS, RIVERS, ROADS, G,
     props, chests, placeChests, walkable, drawWater, drawProp, drawChest, propHeight, A,
     get background() {
