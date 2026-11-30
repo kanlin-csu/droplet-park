@@ -284,6 +284,7 @@
       p.moving = p.remoteMoving || d > 2;
       return;
     }
+    if (p.ride) { p.moving = false; return; } // 坐船時由 ferry.js 決定位置
     let [dx, dy] = p === me ? inputDir() : [0, 0];
     if (!dx && !dy && p.tx != null) {
       const ddx = p.tx - p.x, ddy = p.ty - p.y;
